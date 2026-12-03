@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Estoque Wavemax H7</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<template id="tplMascot"><svg class="mascot" viewBox="0 0 160 160" aria-hidden="true">
+<ellipse cx="80" cy="150" rx="46" ry="7" fill="rgba(0,0,0,.25)"/>
+<path d="M28 58 80 38l52 20v62l-52 22-52-22z" fill="#d99a4e"/><path d="M28 58l52 20 52-20-52-20z" fill="#efc084"/><path d="M80 78v64l52-22V58z" fill="#c4823a"/>
+<path d="M54 48l52 20" stroke="#fff3d6" stroke-width="7" opacity=".8"/>
+<g class="eyes"><ellipse cx="50" cy="94" rx="9" ry="12" fill="#1b2433"/><ellipse cx="68" cy="100" rx="9" ry="12" fill="#1b2433"/>
+<circle cx="53" cy="89" r="3.6" fill="#fff"/><circle cx="71" cy="95" r="3.6" fill="#fff"/><circle cx="47" cy="98" r="1.6" fill="#fff"/><circle cx="65" cy="104" r="1.6" fill="#fff"/></g>
+<ellipse cx="40" cy="108" rx="6" ry="3" fill="#f08a7a" opacity=".7"/><ellipse cx="78" cy="114" rx="6" ry="3" fill="#f08a7a" opacity=".7"/>
+<path class="mouth" d="M53 112q6 6 12 2" stroke="#1b2433" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path class="sweat" d="M30 76q-5 8 0 11q5-3 0-11z" fill="#8fd0ff" opacity="0"/>
+</svg></template>
+
+<div id="boot" class="boot"><div class="logo">W</div></div>
+
+<!-- ================= LOGIN ================= -->
+<div id="auth" class="auth" hidden>
+<div class="auth-art">
+<svg class="speed" viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true"><g class="sl"></g></svg>
+<div class="brand"><div class="logo">W</div><b>Wavemax</b><span class="jp">在庫 · zaiko</span></div>
+<div class="art-mid">
+<div class="mslot"></div>
+<h1>Controle de estoque do H7</h1>
+<p>Encontre qualquer material em segundos, registre entradas e saídas e mande a lista de compras para o gerente.</p>
+</div>
+<div class="feats">
+<span class="feat"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Acesso com usuário e senha</span>
+<span class="feat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>Conexão segura (HTTPS)</span>
+<span class="feat"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Histórico de quem fez o quê</span>
+</div>
+</div>
+<div class="auth-side">
+<div class="auth-card" id="authCard">
+<div class="seg" id="seg" role="tablist" aria-label="Entrar ou criar conta"><i aria-hidden="true"></i>
+<button type="button" role="tab" id="tabIn" aria-selected="true" aria-controls="fLogin">Entrar</button>
+<button type="button" role="tab" id="tabUp" aria-selected="false" aria-controls="fCad">Criar conta</button></div>
+
+<form id="fLogin" novalidate>
+<h2>Bem-vindo de volta</h2><p class="sub">Entre com o seu usuário e senha.</p>
+<label class="fld">Usuário<input class="inp" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required></label>
+<label class="fld">Senha<span class="pw"><input class="inp" name="senha" type="password" autocomplete="current-password" maxlength="128" required><button type="button" class="eye" aria-label="Mostrar senha"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+<p class="msg" role="alert"></p>
+<button class="btn or full" type="submit">Entrar</button>
+</form>
+
+<form id="fCad" novalidate hidden>
+<h2>Criar conta</h2><p class="sub">Depois de criar, a administração precisa aprovar o seu acesso.</p>
+<label class="fld">Seu nome<input class="inp" name="nome" autocomplete="name" maxlength="60" required></label>
+<label class="fld">Usuário<input class="inp" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required>
+<span class="hint">Ex.: josue — letras minúsculas, números, ponto ou traço.</span></label>
+<label class="fld">Senha<span class="pw"><input class="inp" name="senha" type="password" autocomplete="new-password" maxlength="128" required><button type="button" class="eye" aria-label="Mostrar senha"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span>
+<span class="meterpw" aria-hidden="true"><i></i></span><span class="hint pwtxt">Mínimo de 8 caracteres, com letras e números.</span></label>
+<label class="fld">Repita a senha<input class="inp" name="senha2" type="password" autocomplete="new-password" maxlength="128" required></label>
+<label class="hp" aria-hidden="true">Site<input name="site" tabindex="-1" autocomplete="off"></label>
+<p class="msg" role="alert"></p>
+<button class="btn or full" type="submit">Criar conta</button>
+</form>
+<p class="foot"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Dados protegidos · você sai sozinho ao fechar o navegador</p>
+</div></div>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="app" hidden>
+<header class="top"><div class="wrap">
+<div class="topbar"><div class="brand"><div class="logo">W</div><b>Estoque H7</b><span class="jp">在庫</span></div>
+<div class="me"><button class="mebtn" id="meBtn" aria-haspopup="menu" aria-expanded="false"><span class="av" id="meAv">?</span><span class="nmtxt" id="meNm"></span><span class="role" id="meRole"></span></button>
+<div class="menu" id="meMenu" role="menu" hidden><div class="who"><strong id="meNm2"></strong><small id="meUsr"></small></div>
+<button role="menuitem" id="mSenha">Trocar minha senha</button><button role="menuitem" id="mSair">Sair</button></div></div></div>
+<div class="hero"><div>
+<h1>Ache qualquer material em segundos</h1>
+<p>Busque pelo nome, categoria, estante ou situação.</p>
+<div class="sbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+<input id="q" type="search" placeholder="Ex.: ONU V5, parafuso, estante 4" autocomplete="off" maxlength="80" aria-label="Procurar material"><button id="qx" aria-label="Limpar busca" hidden>×</button></div>
+<div class="hints" id="hints"></div></div>
+<div class="masc"><div class="bubble" id="bubble">Oi!</div><div class="mslot"></div></div></div>
+</div></header>
+<nav class="tabs"><div class="wrap tabrow" id="nav">
+<a href="#buscar" class="on">Buscar</a><a href="#mapa">Mapa das estantes</a><a href="#repor">Repor <span class="cnt" id="nRep">0</span></a><a href="#historico">Histórico</a><a href="#admin" id="navAdm" hidden>Administração <span class="cnt o" id="nPend" hidden>0</span></a>
+</div></nav>
+<main class="wrap">
+<section class="s" id="buscar">
+<div class="kpis">
+<button class="kpi" data-kf="all"><span>Materiais cadastrados</span><b data-k="total">0</b></button>
+<button class="kpi r" data-kf="rep"><span>Para repor</span><b data-k="rep">0</b></button>
+<button class="kpi w" data-kf="sem"><span>Sem contagem</span><b data-k="sem">0</b></button>
+<button class="kpi o" data-kf="hoje"><span>Movimentações hoje</span><b data-k="hoje">0</b></button>
+</div>
+<div class="bar" role="group" aria-label="Filtros">
+<button class="chip" data-f="all" aria-pressed="true">Todos</button><button class="chip" data-f="rep" aria-pressed="false">Repor</button><button class="chip" data-f="bar" aria-pressed="false">Barracão H7</button><button class="chip" data-f="area" aria-pressed="false">Área principal</button><button class="chip" data-f="sem" aria-pressed="false">Sem contagem</button>
+<select id="cat" aria-label="Categoria"><option value="">Todas as categorias</option></select>
+<span class="shelfTag" id="shelfTag" hidden><span id="shelfTxt"></span><button id="shelfX" aria-label="Tirar filtro de prateleira">×</button></span>
+</div>
+<p class="sub" id="resInfo"></p>
+<div class="grid" id="grid"></div>
+</section>
+<section class="s" id="mapa"><h2>Mapa das estantes</h2><p class="sub">Área principal: 8 estantes. Clique numa prateleira para ver o que tem nela.</p><div class="map" id="map"></div><div class="outros" id="outros"></div></section>
+<section class="s" id="repor"><h2>Lista para repor</h2><p class="sub">Só o Barracão entra no alerta. Mínimo padrão: <span id="minTxt">20</span>. Cada material pode ter o seu próprio mínimo.</p>
+<div class="two"><div class="box"><div class="rl" id="rl"></div></div>
+<div class="box"><p class="small">Mensagem para <strong id="gNomeTxt">o gerente</strong></p><pre class="wa" id="msg"></pre>
+<div class="row"><button class="btn" id="cpMsg">Copiar mensagem</button><a class="btn or" id="wa" href="#" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a></div><p class="msg err" id="gErr"></p></div></div></section>
+<section class="s" id="historico"><h2>Histórico de movimentações</h2><p class="sub">Toda entrada e saída, com data, hora e quem fez. Estornos ficam riscados, nada é apagado.</p>
+<div class="box"><div class="filtros">
+<select id="hPer" aria-label="Período"><option value="hoje">Hoje</option><option value="7">Últimos 7 dias</option><option value="mes" selected>Este mês</option><option value="ano">Este ano</option><option value="tudo">Tudo</option></select>
+<select id="hTipo" aria-label="Tipo"><option value="">Entradas e saídas</option><option>Entrada</option><option>Saída</option></select>
+<select id="hPes" aria-label="Pessoa"><option value="">Todas as pessoas</option></select>
+<input class="inp" id="hBusca" placeholder="Filtrar por material" maxlength="60" aria-label="Filtrar por material"></div>
+<div class="sum" id="hSum"></div><div class="scroll"><table class="tbl stack" id="hTbl"></table></div>
+<div class="row"><button class="btn" id="cpHist">Copiar para a planilha</button><span class="small">Cola na aba Importar do Excel (clique em A2 e Ctrl+V).</span></div></div></section>
+<section class="s" id="admin" hidden><h2>Administração</h2><p class="sub">Só administradores veem esta parte. O servidor confere a permissão em cada ação.</p>
+<div class="box"><div class="row"><h3>Usuários</h3></div><div class="users" id="users"></div>
+<div class="sec"><h4>Criar usuário</h4><form id="fUser" class="grid2" novalidate>
+<label class="fld">Nome<input class="inp" name="nome" maxlength="60"></label><label class="fld">Usuário<input class="inp" name="usuario" maxlength="30" autocapitalize="none" spellcheck="false"></label>
+<label class="fld">Senha inicial<input class="inp" name="senha" type="password" maxlength="128" autocomplete="new-password"></label>
+<label class="fld">Acesso<select name="papel"><option value="operador">Operador (consulta e lança)</option><option value="consulta">Consulta (só vê)</option><option value="admin">Administrador (tudo)</option></select></label>
+<p class="msg w"></p><div class="w"><button class="btn" type="submit">Criar usuário</button></div></form></div></div>
+<div class="two" id="admTwo">
+<div class="box"><h3>Novo material</h3><form id="fNovo" class="grid2" novalidate>
+<label class="fld w">Nome *<input class="inp" name="n" maxlength="80"></label>
+<label class="fld">Categoria<select name="cat" id="novoCat"></select></label>
+<label class="fld">Unidade<select name="u"><option>Unidades</option><option>Caixas</option><option>Sacos</option><option>Maços</option><option>Pacotes</option><option>Rolos</option><option>Metros</option><option>Peças</option></select></label>
+<label class="fld">Quantidade<input class="inp" name="q" type="number" min="0" step="1" placeholder="vazio = sem contagem"></label>
+<label class="fld">Mínimo<input class="inp" name="min" type="number" min="0" step="1" placeholder="padrão"></label>
+<label class="fld">Área<select name="area"><option>Barracão (externo)</option><option>Área principal</option><option>Sala 2 (ONUs)</option></select></label>
+<label class="fld">Local especial<input class="inp" name="esp" maxlength="40" placeholder="H7"></label>
+<label class="fld">Estante<select name="est" class="selEst"><option value="">—</option></select></label>
+<label class="fld">Prateleira<select name="pra" class="selPra"><option value="">—</option></select></label>
+<label class="fld">Unidades por embalagem<input class="inp" name="porcx" type="number" min="1" step="1"></label>
+<label class="fld">Situação<input class="inp" name="sit" maxlength="40" placeholder="Para uso"></label>
+<label class="fld w">Observação<input class="inp" name="obs" maxlength="200"></label>
+<p class="msg w"></p><div class="w"><button class="btn or" type="submit">Cadastrar material</button></div></form></div>
+<div class="box"><h3>Configurações</h3><form id="fCfg" novalidate>
+<label class="fld">Nome do gerente<input class="inp" name="gerente" maxlength="40"></label>
+<label class="fld">WhatsApp do gerente (com DDD)<input class="inp" name="tel" inputmode="tel" maxlength="20"></label>
+<label class="fld">Estoque mínimo padrão<input class="inp" name="minPadrao" type="number" min="0" step="1"></label>
+<p class="msg"></p><button class="btn" type="submit">Salvar configurações</button></form></div></div>
+</section>
+</main>
+<footer class="wrap">Estoque Wavemax H7 · conexão protegida · sessão encerra ao fechar o navegador ou após um tempo parado.</footer>
+</div>
+
+<dialog id="ficha" aria-labelledby="fNm"><div class="fh"><button class="fx" id="fX" aria-label="Fechar">×</button><h3 id="fNm"></h3><p id="fCat"></p></div>
+<div class="fb"><dl class="dl" id="fDl"></dl>
+<div class="mv" id="fMov"><strong>Lançar movimentação</strong>
+<div class="row"><input class="inp" id="mQ" type="number" min="1" step="1" placeholder="Quantidade" aria-label="Quantidade"><input class="inp" id="mP" maxlength="60" placeholder="De onde veio / para onde foi" aria-label="De onde veio ou para onde foi"></div>
+<input class="inp" id="mO" maxlength="120" placeholder="Observação (opcional)" aria-label="Observação">
+<div class="row"><button class="btn in" id="mIn">+ Entrada</button><button class="btn out" id="mOut">− Saída</button></div><p class="msg err" id="mErr"></p></div>
+<div class="sec" id="fEdit" hidden><h4>Corrigir cadastro</h4><form id="fEd" class="grid2" novalidate>
+<label class="fld">Quantidade contada agora<input class="inp" name="q" type="number" min="0" step="1"></label>
+<label class="fld">Mínimo<input class="inp" name="min" type="number" min="0" step="1" placeholder="padrão"></label>
+<label class="fld">Estante<select name="est" class="selEst"><option value="">—</option></select></label>
+<label class="fld">Prateleira<select name="pra" class="selPra"><option value="">—</option></select></label>
+<label class="fld">Situação<input class="inp" name="sit" maxlength="40"></label>
+<label class="fld">Local especial<input class="inp" name="esp" maxlength="40"></label>
+<label class="fld w">Observação<input class="inp" name="obs" maxlength="200"></label>
+<p class="msg err w" id="edErr"></p>
+<div class="w row"><button class="btn" type="submit">Salvar correção</button><button class="btn gh" type="button" id="edDel">Excluir material</button></div></form></div>
+<div class="sec"><h4>Últimas movimentações deste material</h4><div class="hist" id="fHist"></div></div>
+</div></dialog>
+
+<dialog id="dSenha" aria-labelledby="dsT"><div class="fh"><button class="fx" data-close aria-label="Fechar">×</button><h3 id="dsT">Trocar senha</h3><p id="dsSub">Use pelo menos 8 caracteres, com letras e números.</p></div>
+<div class="fb"><form id="fSenha" novalidate>
+<label class="fld" id="dsAtual">Senha atual<input class="inp" name="atual" type="password" autocomplete="current-password" maxlength="128"></label>
+<label class="fld">Nova senha<input class="inp" name="nova" type="password" autocomplete="new-password" maxlength="128"></label>
+<label class="fld">Repita a nova senha<input class="inp" name="nova2" type="password" autocomplete="new-password" maxlength="128"></label>
+<p class="msg"></p><button class="btn or full" type="submit">Salvar nova senha</button></form></div></dialog>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+</body>
+</html>

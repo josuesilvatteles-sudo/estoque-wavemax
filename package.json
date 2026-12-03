@@ -1,0 +1,14 @@
+{
+  "name": "estoque-wavemax-h7",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Controle de estoque Wavemax H7 com login próprio. Sem dependências externas.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "license": "UNLICENSED"
+}
