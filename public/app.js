@@ -46,7 +46,8 @@ document.querySelectorAll('.sl').forEach(g => {
     l.style.animationDelay = (-(i * 0.37) % 2.6).toFixed(2) + 's'; g.appendChild(l);
   }
 });
-function rosto(preocupado) { document.querySelectorAll('.mouth').forEach(m => m.setAttribute('d', preocupado ? m.dataset.pre : m.dataset.ok)); document.querySelectorAll('.sweat').forEach(s => s.setAttribute('opacity', preocupado ? '.95' : '0')); }
+let PREOC = false;
+function rosto(preocupado) { PREOC = !!preocupado; document.querySelectorAll('.mascot:not(.brava):not(.feliz)').forEach(k => expr(k, PREOC ? 'pre' : 'ok')); document.querySelectorAll('.sweat').forEach(s => s.setAttribute('opacity', preocupado ? '.95' : '0')); }
 let ultFala = '';
 function fala(t) { if (t === ultFala) return; ultFala = t; const b = $('bubble'); b.textContent = t; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
 function contar(el, alvo) { const de = +el.textContent || 0; if (de === alvo) return; const t0 = performance.now(); const p = t => { const k = Math.min(1, (t - t0) / 800); el.textContent = Math.round(de + (alvo - de) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(p); }; requestAnimationFrame(p); }
@@ -387,7 +388,6 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') menuLado(fal
 $('qHome').addEventListener('keydown', e => { if (e.key === 'Enter') { $('q').value = $('qHome').value; $('qHome').value = ''; setF('all'); busca(true); irPara('buscar'); } });
 const FRASES = ['Oi! Eu sou a Komoi, cuido do estoque!', 'Confere o que está para repor 👀', 'Lançou? Fica tudo no histórico!', 'Precisa achar algo? É só digitar.', 'Tudo contado, tudo guardado ✦'];
 let fi = 0;
-$('mslot').onclick = () => { const m = $('mslot').querySelector('.mascot'); if (m) { m.classList.remove('pula'); void m.getBoundingClientRect(); m.classList.add('pula'); } fala(FRASES[fi++ % FRASES.length]); };
 function inicioUI() {
   const d = new Date(), h = d.getHours(), nome = ME ? String(ME.nome || '').split(' ')[0] : '';
   $('hOla').textContent = (h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite') + (nome ? ', ' + nome : '') + '!';
@@ -669,4 +669,51 @@ $('mvOk').onclick = async () => {
   catch (x) { err(x.erro); } finally { ocupado(b, false); mvTipo(MV_TIPO); }
 };
 mvTipo('Entrada');
+
+// ---------- Komoi: segue o mouse, fica brava quando cutucam, dorme quando ninguém mexe ----------
+const MOV_RED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function expr(k, e) {
+  const m = k.querySelector('.mouth'), b = k.querySelector('.sobr');
+  if (m) m.setAttribute('d', m.dataset[e] || m.dataset.ok);
+  if (b) b.setAttribute('d', b.dataset[e === 'feliz' ? 'ok' : e] || b.dataset.ok);
+  k.querySelectorAll('.sweat').forEach(x => x.setAttribute('opacity', e === 'pre' ? '.95' : '0'));
+}
+let alvoX = innerWidth / 2, alvoY = innerHeight / 3, rafK = 0, paradoT = 0, raiva = 0, raivaT = 0;
+function olhar() {
+  rafK = 0;
+  document.querySelectorAll('.mascot').forEach(k => {
+    const r = k.getBoundingClientRect(); if (!r.width) return;
+    const cx = r.left + r.width / 2, cy = r.top + r.height * 0.45;
+    let dx = (alvoX - cx) / (innerWidth / 2), dy = (alvoY - cy) / (innerHeight / 2);
+    dx = Math.max(-1, Math.min(1, dx)); dy = Math.max(-1, Math.min(1, dy));
+    const o = k.querySelector('.olhar'), c = k.querySelector('.cabeca');
+    if (o) o.style.transform = `translate(${(dx * 3.2).toFixed(2)}px, ${(dy * 3).toFixed(2)}px)`;
+    if (c && !MOV_RED) c.style.transform = `rotate(${(dx * 7).toFixed(2)}deg) translate(${(dx * 2).toFixed(2)}px, ${(dy * 1.5).toFixed(2)}px)`;
+  });
+}
+function mexeu(x, y) {
+  alvoX = x; alvoY = y; if (!rafK) rafK = requestAnimationFrame(olhar);
+  if (document.querySelector('.mascot.dorme')) { document.querySelectorAll('.mascot.dorme').forEach(k => k.classList.remove('dorme')); fala('Ah! Tô acordada, tô acordada! 😳'); }
+  clearTimeout(paradoT); paradoT = setTimeout(dormir, 40000);
+}
+function dormir() { if (document.hidden) return; document.querySelectorAll('.mascot').forEach(k => { if (!k.classList.contains('brava')) k.classList.add('dorme'); }); fala('Zzz… (o estoque tá quieto)'); }
+addEventListener('pointermove', e => mexeu(e.clientX, e.clientY), { passive: true });
+addEventListener('pointerdown', e => mexeu(e.clientX, e.clientY), { passive: true });
+addEventListener('resize', () => { if (!rafK) rafK = requestAnimationFrame(olhar); });
+const BRAVA = [['Ei! Não cutuca! 😠', 'Hmph! Tô trabalhando aqui!', 'Ai! Isso doeu! 😤'], ['Para com isso!! 💢', 'Já falei pra não cutucar!', 'Vou contar pro gerente! 😤'], ['CHEGA!!! 💢💢', 'Eu vou esconder um parafuso de você!', 'Grrr… vou bagunçar o estoque! 😡']];
+function cutucar(k) {
+  raiva = Math.min(raiva + 1, 6); clearTimeout(raivaT);
+  const nivel = raiva <= 2 ? 0 : raiva <= 4 ? 1 : 2, F = BRAVA[nivel];
+  k.classList.remove('dorme', 'feliz', 'brava', 'treme'); void k.getBoundingClientRect();
+  k.classList.add('brava', 'treme'); k.dataset.nivel = nivel; expr(k, 'bravo');
+  fala(F[Math.floor(Math.random() * F.length)]);
+  raivaT = setTimeout(() => { raiva = 0; k.classList.remove('brava', 'treme'); delete k.dataset.nivel; expr(k, 'feliz'); k.classList.add('feliz'); fala(nivel ? '…tá bom, tá perdoado. Mas não faz de novo!' : 'Hmph… tudo bem.'); setTimeout(() => { k.classList.remove('feliz'); expr(k, PREOC ? 'pre' : 'ok'); }, 2200); }, 1800 + nivel * 700);
+}
+document.addEventListener('click', e => { const sl = e.target.closest('.mslot'); if (!sl) return; const k = sl.querySelector('.mascot'); if (k) cutucar(k); });
+// carinho: passar o mouse devagar em cima deixa ela feliz
+document.addEventListener('pointerover', e => { const sl = e.target.closest && e.target.closest('.mslot'); if (!sl || raiva) return; const k = sl.querySelector('.mascot'); if (!k || k.classList.contains('feliz')) return; k.classList.add('feliz'); expr(k, 'feliz'); });
+document.addEventListener('pointerout', e => { const sl = e.target.closest && e.target.closest('.mslot'); if (!sl || (e.relatedTarget && sl.contains(e.relatedTarget))) return; const k = sl.querySelector('.mascot'); if (!k || raiva) return; k.classList.remove('feliz'); expr(k, PREOC ? 'pre' : 'ok'); });
+// de vez em quando ela dá um pulinho sozinha
+setInterval(() => { if (document.hidden || raiva || MOV_RED) return; document.querySelectorAll('.mascot:not(.dorme)').forEach(k => { if (Math.random() < 0.35) { k.classList.remove('pula'); void k.getBoundingClientRect(); k.classList.add('pula'); } }); }, 9000);
+paradoT = setTimeout(dormir, 40000);
 })();

@@ -12,11 +12,8 @@
 </head>
 <body>
 <template id="tplMascot"><svg class="mascot" viewBox="0 0 160 170" aria-hidden="true">
-
 <ellipse cx="80" cy="163" rx="34" ry="5.5" fill="rgba(0,0,0,.22)"/>
-<g class="rabos"><path d="M30 78c-16 6-20 30-8 44 4-10 10-18 16-22z" fill="#3d2419"/><path d="M130 78c16 6 20 30 8 44-4-10-10-18-16-22z" fill="#3d2419"/>
-<rect x="29" y="76" width="12" height="9" rx="4" fill="#1b3a5c" transform="rotate(-25 35 80)"/><rect x="119" y="76" width="12" height="9" rx="4" fill="#1b3a5c" transform="rotate(25 125 80)"/></g>
-<rect x="66" y="146" width="10" height="13" rx="4" fill="#ffe1cc"/><rect x="84" y="146" width="10" height="13" rx="4" fill="#ffe1cc"/>
+<g class="corpo"><rect x="66" y="146" width="10" height="13" rx="4" fill="#ffe1cc"/><rect x="84" y="146" width="10" height="13" rx="4" fill="#ffe1cc"/>
 <path d="M62 158h17v-3a5 5 0 0 0-5-5h-7a5 5 0 0 0-5 5zM81 158h17v-3a5 5 0 0 0-5-5h-7a5 5 0 0 0-5 5z" fill="#1b3a5c"/>
 <path d="M58 116q22-8 44 0l4 30q-26 6-52 0z" fill="#f28c0f"/>
 <path d="M70 114q10 8 20 0" stroke="#c96d00" stroke-width="3" fill="none" stroke-linecap="round"/>
@@ -25,6 +22,9 @@
 <g class="caixa"><rect x="64" y="130" width="32" height="24" rx="3" fill="#d99a4e"/><path d="M64 136h32" stroke="#b87a34" stroke-width="2"/><rect x="76" y="130" width="8" height="6" fill="#f3c98a"/>
 <path d="M71 141l4 9 5-7 5 7 4-9" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
 <circle cx="61" cy="142" r="5.5" fill="#ffe1cc"/><circle cx="99" cy="142" r="5.5" fill="#ffe1cc"/>
+</g>
+<g class="cabeca"><g class="rabos"><path d="M30 78c-16 6-20 30-8 44 4-10 10-18 16-22z" fill="#3d2419"/><path d="M130 78c16 6 20 30 8 44-4-10-10-18-16-22z" fill="#3d2419"/>
+<rect x="29" y="76" width="12" height="9" rx="4" fill="#1b3a5c" transform="rotate(-25 35 80)"/><rect x="119" y="76" width="12" height="9" rx="4" fill="#1b3a5c" transform="rotate(25 125 80)"/></g>
 <path d="M34 70c0-30 20-50 46-50s46 20 46 50c0 8-2 16-6 22H40c-4-6-6-14-6-22z" fill="#3d2419"/>
 <ellipse cx="80" cy="76" rx="40" ry="37" fill="#ffe4d1"/>
 <path d="M38 70c2-26 20-42 42-42s40 16 42 42c-6-2-10-8-12-14-4 6-10 10-16 10 2-4 2-8 0-12-6 8-16 12-26 10 2-2 4-6 4-10-6 6-14 10-22 12-4 1-8 3-12 4z" fill="#3d2419"/>
@@ -32,15 +32,18 @@
 <path d="M48 44q10-10 20-12" stroke="#ff9a1f" stroke-width="3" stroke-linecap="round" fill="none" opacity=".55"/>
 <g class="eyes">
 <ellipse cx="62" cy="82" rx="10.5" ry="13" fill="#1d1420"/><ellipse cx="98" cy="82" rx="10.5" ry="13" fill="#1d1420"/>
-<ellipse cx="62" cy="85" rx="8" ry="9.5" fill="#d9730d"/><ellipse cx="98" cy="85" rx="8" ry="9.5" fill="#d9730d"/>
+<g class="olhar"><ellipse cx="62" cy="85" rx="8" ry="9.5" fill="#d9730d"/><ellipse cx="98" cy="85" rx="8" ry="9.5" fill="#d9730d"/>
 <ellipse cx="62" cy="89" rx="5.5" ry="4.5" fill="#ffb347" opacity=".7"/><ellipse cx="98" cy="89" rx="5.5" ry="4.5" fill="#ffb347" opacity=".7"/><ellipse cx="62" cy="86" rx="3.6" ry="4.6" fill="#1d1420"/><ellipse cx="98" cy="86" rx="3.6" ry="4.6" fill="#1d1420"/>
-<circle cx="66" cy="77" r="4" fill="#fff"/><circle cx="102" cy="77" r="4" fill="#fff"/><circle cx="58.5" cy="90" r="1.8" fill="#fff"/><circle cx="94.5" cy="90" r="1.8" fill="#fff"/>
+<circle cx="66" cy="77" r="4" fill="#fff"/><circle cx="102" cy="77" r="4" fill="#fff"/><circle cx="58.5" cy="90" r="1.8" fill="#fff"/><circle cx="94.5" cy="90" r="1.8" fill="#fff"/></g>
 </g>
-<path d="M53 66q8-5 15-1M92 65q7-4 15 1" stroke="#3a2219" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-<ellipse cx="50" cy="97" rx="7" ry="4" fill="#ff8f8f" opacity=".55"/><ellipse cx="110" cy="97" rx="7" ry="4" fill="#ff8f8f" opacity=".55"/>
-<path class="mouth" d="M73 99q3.5 4 7 0q3.5 4 7 0" stroke="#6b2a2a" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" data-ok="M73 99q3.5 4 7 0q3.5 4 7 0" data-pre="M73 102q3.5-3.5 7 0q3.5 3.5 7 0"/>
+<path class="sobr" d="M53 66q8-5 15-1M92 65q7-4 15 1" data-ok="M53 66q8-5 15-1M92 65q7-4 15 1" data-bravo="M52 61l16 7M108 61l-16 7" data-pre="M53 63q8 2 15 4M92 67q7-2 15-4" stroke="#3a2219" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+<g class="bochecha"><ellipse cx="50" cy="97" rx="7" ry="4" fill="#ff8f8f" opacity=".55"/><ellipse cx="110" cy="97" rx="7" ry="4" fill="#ff8f8f" opacity=".55"/></g>
+<path class="mouth" d="M73 99q3.5 4 7 0q3.5 4 7 0" stroke="#6b2a2a" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" data-ok="M73 99q3.5 4 7 0q3.5 4 7 0" data-pre="M73 102q3.5-3.5 7 0q3.5 3.5 7 0" data-bravo="M72 104q8-8 16 0" data-feliz="M72 98q8 9 16 0"/>
 <path class="sweat" d="M118 58q-6 9 0 13q6-4 0-13z" fill="#8fd0ff" opacity="0"/>
-</svg></template>
+<g class="bravo"><path d="M112 40l5 5m4-9-4 4m-9 4 4-4m4 9-4-4" stroke="#e2342b" stroke-width="3.4" stroke-linecap="round"/></g>
+<g class="zzz"><text x="112" y="38" font-size="14" font-weight="800" fill="#9fc3ff">z</text><text x="122" y="26" font-size="18" font-weight="800" fill="#9fc3ff">Z</text></g>
+<g class="coracao"><path d="M118 34c-3-5-11-3-9 3 1 3 5 6 9 9 4-3 8-6 9-9 2-6-6-8-9-3z" fill="#ff5c8a"/></g></g>
+</svg></template></template>
 
 <div id="boot" class="boot"><img class="logo" src="/logo.svg" alt="Wavemax"></div>
 

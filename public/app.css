@@ -333,3 +333,26 @@ main .s>.sub:first-of-type{margin-top:0}
 img.logo{background:none;box-shadow:0 6px 18px rgba(224,123,0,.35);padding:0;object-fit:contain}
 .mascot .rabos{transform-box:fill-box;transform-origin:50% 20%;animation:balanca 3.4s ease-in-out infinite}.mascot .antena{transform-box:fill-box;transform-origin:0 100%;animation:balanca 2.2s ease-in-out infinite}
 @keyframes balanca{50%{transform:rotate(-6deg)}}
+/* Komoi: expressões */
+.mascot .cabeca{transform-box:view-box;transform-origin:80px 112px;transition:transform .22s ease-out}
+.mascot .olhar{transition:transform .12s linear}
+.mascot .bravo,.mascot .zzz,.mascot .coracao{opacity:0;transition:opacity .2s}
+.mascot.brava .bravo{opacity:1;animation:veia .45s ease-in-out infinite}
+@keyframes veia{50%{transform:scale(1.18)}}
+.mascot .bravo,.mascot .coracao{transform-box:fill-box;transform-origin:center}
+.mascot .bochecha ellipse{transition:fill .2s,opacity .2s}
+.mascot.brava .bochecha ellipse{fill:#ff4d4d;opacity:.85}
+.mascot.brava[data-nivel="2"] .bochecha ellipse{fill:#ff2020;opacity:1}
+.mascot.treme{animation:treme .35s linear 3!important}
+.mascot.brava[data-nivel="2"].treme{animation:treme .25s linear 6!important}
+@keyframes treme{0%,100%{transform:translateX(0)}20%{transform:translateX(-4px) rotate(-3deg)}40%{transform:translateX(4px) rotate(3deg)}60%{transform:translateX(-3px) rotate(-2deg)}80%{transform:translateX(3px) rotate(2deg)}}
+.mascot.feliz .coracao{opacity:1;animation:sobe 1.2s ease-out infinite}
+@keyframes sobe{0%{transform:translateY(4px) scale(.7);opacity:0}30%{opacity:1}100%{transform:translateY(-14px) scale(1.1);opacity:0}}
+.mascot.dorme .eyes{animation:none;transform:scaleY(.08)}
+.mascot.dorme .zzz{opacity:1}
+.mascot.dorme .zzz text{animation:zz 2.4s ease-in-out infinite}
+.mascot.dorme .zzz text+text{animation-delay:.6s}
+@keyframes zz{0%{transform:translate(0,4px);opacity:0}40%{opacity:1}100%{transform:translate(6px,-10px);opacity:0}}
+.mascot.dorme{animation:bob 5s ease-in-out infinite}
+.mslot{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@media(prefers-reduced-motion:reduce){.mascot,.mascot *{animation:none!important;transition:none!important}}
