@@ -86,7 +86,7 @@
 <div class="masc"><div class="bubble" id="bubble">Oi!</div><div class="mslot"></div></div></div>
 </div></header>
 <nav class="tabs"><div class="wrap tabrow" id="nav">
-<a href="#buscar" class="on">Buscar</a><a href="#mapa">Mapa das estantes</a><a href="#repor">Repor <span class="cnt" id="nRep">0</span></a><a href="#historico">Histórico</a><a href="#admin" id="navAdm" hidden>Administração <span class="cnt o" id="nPend" hidden>0</span></a>
+<a href="#buscar" class="on">Buscar</a><a href="#mapa">Mapa das estantes</a><a href="#repor">Repor <span class="cnt" id="nRep">0</span></a><a href="#historico">Histórico</a><a href="#relatorios">Relatórios</a><a href="#admin" id="navAdm" hidden>Administração <span class="cnt o" id="nPend" hidden>0</span></a>
 </div></nav>
 <main class="wrap">
 <section class="s" id="buscar">
@@ -97,15 +97,15 @@
 <button class="kpi o" data-kf="hoje"><span>Movimentações hoje</span><b data-k="hoje">0</b></button>
 </div>
 <div class="bar" role="group" aria-label="Filtros">
-<button class="chip" data-f="all" aria-pressed="true">Todos</button><button class="chip" data-f="rep" aria-pressed="false">Repor</button><button class="chip" data-f="bar" aria-pressed="false">Barracão H7</button><button class="chip" data-f="area" aria-pressed="false">Área principal</button><button class="chip" data-f="sem" aria-pressed="false">Sem contagem</button>
+<button class="chip" data-f="all" aria-pressed="true">Todos</button><button class="chip" data-f="rep" aria-pressed="false">Repor</button><button class="chip" data-f="bar" aria-pressed="false" id="chipBar">Fora das estantes</button><button class="chip" data-f="area" aria-pressed="false" id="chipArea">Área principal</button><button class="chip" data-f="sem" aria-pressed="false">Sem contagem</button>
 <select id="cat" aria-label="Categoria"><option value="">Todas as categorias</option></select>
 <span class="shelfTag" id="shelfTag" hidden><span id="shelfTxt"></span><button id="shelfX" aria-label="Tirar filtro de prateleira">×</button></span>
 </div>
 <p class="sub" id="resInfo"></p>
 <div class="grid" id="grid"></div>
 </section>
-<section class="s" id="mapa"><h2>Mapa das estantes</h2><p class="sub">Área principal: 8 estantes. Clique numa prateleira para ver o que tem nela.</p><div class="map" id="map"></div><div class="outros" id="outros"></div></section>
-<section class="s" id="repor"><h2>Lista para repor</h2><p class="sub">Só o Barracão entra no alerta. Mínimo padrão: <span id="minTxt">20</span>. Cada material pode ter o seu próprio mínimo.</p>
+<section class="s" id="mapa"><h2>Mapa das estantes</h2><p class="sub"><span id="mapaTxt">Área principal</span>. Clique numa prateleira para ver o que tem nela.</p><div class="map" id="map"></div><div class="outros" id="outros"></div></section>
+<section class="s" id="repor"><h2>Lista para repor</h2><p class="sub">Entram no alerta: <span id="alertaTxt">Barracão</span>. Mínimo padrão: <span id="minTxt">20</span>. Cada material pode ter o seu próprio mínimo.</p>
 <div class="two"><div class="box"><div class="rl" id="rl"></div></div>
 <div class="box"><p class="small">Mensagem para <strong id="gNomeTxt">o gerente</strong></p><pre class="wa" id="msg"></pre>
 <div class="row"><button class="btn" id="cpMsg">Copiar mensagem</button><a class="btn or" id="wa" href="#" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a></div><p class="msg err" id="gErr"></p></div></div></section>
@@ -116,7 +116,18 @@
 <select id="hPes" aria-label="Pessoa"><option value="">Todas as pessoas</option></select>
 <input class="inp" id="hBusca" placeholder="Filtrar por material" maxlength="60" aria-label="Filtrar por material"></div>
 <div class="sum" id="hSum"></div><div class="scroll"><table class="tbl stack" id="hTbl"></table></div>
-<div class="row"><button class="btn" id="cpHist">Copiar para a planilha</button><span class="small">Cola na aba Importar do Excel (clique em A2 e Ctrl+V).</span></div></div></section>
+<div class="row"><button class="btn" id="cpHist">Copiar para a planilha</button><span class="small">Cola na aba Importar do Excel: clique em A7, aperte Ctrl+V e depois em IMPORTAR LANÇAMENTOS.</span></div></div></section>
+<section class="s" id="relatorios"><h2>Relatórios</h2><p class="sub">Resumo do estoque e das movimentações. Cada quadro pode ser copiado para o Excel.</p>
+<div class="box"><div class="filtros"><select id="rPer" aria-label="Período do relatório"><option value="7">Últimos 7 dias</option><option value="mes" selected>Este mês</option><option value="mespass">Mês passado</option><option value="ano">Este ano</option><option value="tudo">Tudo</option></select>
+<button class="btn gh" id="rPrint" type="button">Imprimir relatórios</button></div><div class="sum" id="rSum"></div></div>
+<div class="rgrid">
+<div class="box rbox"><div class="rh"><h3>Abaixo do mínimo</h3><button class="btn gh sm" data-cp="rRep">Copiar</button></div><div class="scroll"><table class="tbl" id="rRep"></table></div></div>
+<div class="box rbox"><div class="rh"><h3>O que mais saiu</h3><button class="btn gh sm" data-cp="rSai">Copiar</button></div><div class="scroll"><table class="tbl" id="rSai"></table></div></div>
+<div class="box rbox"><div class="rh"><h3>Movimentações por pessoa</h3><button class="btn gh sm" data-cp="rPes">Copiar</button></div><div class="scroll"><table class="tbl" id="rPes"></table></div></div>
+<div class="box rbox"><div class="rh"><h3>Estoque por categoria</h3><button class="btn gh sm" data-cp="rCat">Copiar</button></div><div class="scroll"><table class="tbl" id="rCat"></table></div></div>
+<div class="box rbox"><div class="rh"><h3>Conferência de contagem</h3><button class="btn gh sm" data-cp="rConf">Copiar</button></div><p class="small">Materiais sem contagem ou contados há mais de 30 dias.</p><div class="scroll"><table class="tbl" id="rConf"></table></div></div>
+<div class="box rbox"><div class="rh"><h3>Correções de cadastro</h3><button class="btn gh sm" data-cp="rEd">Copiar</button></div><p class="small">Quem mudou o quê, e o motivo.</p><div class="scroll"><table class="tbl" id="rEd"></table></div></div>
+</div></section>
 <section class="s" id="admin" hidden><h2>Administração</h2><p class="sub">Só administradores veem esta parte. O servidor confere a permissão em cada ação.</p>
 <div class="box"><div class="row"><h3>Usuários</h3></div><div class="users" id="users"></div>
 <div class="sec"><h4>Criar usuário</h4><form id="fUser" class="grid2" novalidate>
@@ -124,19 +135,31 @@
 <label class="fld">Senha inicial<input class="inp" name="senha" type="password" maxlength="128" autocomplete="new-password"></label>
 <label class="fld">Acesso<select name="papel"><option value="operador">Operador (consulta e lança)</option><option value="consulta">Consulta (só vê)</option><option value="admin">Administrador (tudo)</option></select></label>
 <p class="msg w"></p><div class="w"><button class="btn" type="submit">Criar usuário</button></div></form></div></div>
+<div class="box" id="lstBox"><h3>Configuração do estoque</h3><p class="small">Aqui você cria, renomeia ou tira estantes, prateleiras, áreas, categorias e unidades. Ao renomear, os materiais mudam juntos. Só dá para tirar um item que nenhum material usa.</p>
+<div class="lsts" id="lsts"></div>
+<div class="grid2 lopts"><label class="fld">Área que tem estantes e prateleiras<select id="lAreaEst"></select></label><div class="fld"><span>Áreas que <b>não</b> entram no alerta de repor</span><div class="chks" id="lSem"></div></div>
+<div class="fld w"><span>Unidades que são embalagem (pedem "unidades por embalagem")</span><div class="chks" id="lEmb"></div></div></div>
+<label class="fld">Motivo da mudança (opcional)<input class="inp" id="lMot" maxlength="120"></label>
+<p class="msg" id="lMsg"></p><div class="row"><button class="btn or" id="lSalvar" type="button">Salvar configuração</button><button class="btn gh" id="lDesf" type="button">Desfazer mudanças</button></div></div>
+<div class="box" id="impBox"><h3>Importar da planilha</h3>
+<div class="steps"><div class="step"><b>1.</b> No Excel, aba <strong>Importar</strong>, clique em <strong>COPIAR CADASTRO PARA O SITE</strong>.</div><div class="step"><b>2.</b> Clique na caixa abaixo e aperte <strong>Ctrl+V</strong>.</div><div class="step"><b>3.</b> Confira a prévia e clique em <strong>Aplicar no site</strong>.</div></div>
+<textarea class="inp" id="impTxt" placeholder="Cole aqui o que a planilha copiou (Ctrl+V)" aria-label="Dados colados da planilha" spellcheck="false"></textarea>
+<div class="row"><button class="btn" id="impVer">Ver prévia</button><button class="btn or" id="impOk" hidden>Aplicar no site</button><button class="btn gh" id="impLimpa">Limpar</button></div>
+<p class="msg" id="impMsg"></p><div class="prog" id="impProg" hidden><i></i></div><div class="prev" id="impPrev"></div>
+<p class="small">Quantidades diferentes viram a nova contagem do material. Nada é apagado: materiais que existem só no site continuam aqui.</p></div>
 <div class="two" id="admTwo">
 <div class="box"><h3>Novo material</h3><form id="fNovo" class="grid2" novalidate>
 <label class="fld w">Nome *<input class="inp" name="n" maxlength="80"></label>
-<label class="fld">Categoria<select name="cat" id="novoCat"></select></label>
-<label class="fld">Unidade<select name="u"><option>Unidades</option><option>Caixas</option><option>Sacos</option><option>Maços</option><option>Pacotes</option><option>Rolos</option><option>Metros</option><option>Peças</option></select></label>
+<label class="fld">Categoria<select name="cat" class="selCat"></select></label>
+<label class="fld">Unidade<select name="u" class="selU"></select></label>
 <label class="fld">Quantidade<input class="inp" name="q" type="number" min="0" step="1" placeholder="vazio = sem contagem"></label>
 <label class="fld">Mínimo<input class="inp" name="min" type="number" min="0" step="1" placeholder="padrão"></label>
-<label class="fld">Área<select name="area"><option>Barracão (externo)</option><option>Área principal</option><option>Sala 2 (ONUs)</option></select></label>
-<label class="fld">Local especial<input class="inp" name="esp" maxlength="40" placeholder="H7"></label>
+<label class="fld">Área<select name="area" class="selArea"></select></label>
+<label class="fld">Local especial<input class="inp" name="esp" maxlength="40" placeholder="H7" list="dlEsp"></label>
 <label class="fld">Estante<select name="est" class="selEst"><option value="">—</option></select></label>
 <label class="fld">Prateleira<select name="pra" class="selPra"><option value="">—</option></select></label>
 <label class="fld">Unidades por embalagem<input class="inp" name="porcx" type="number" min="1" step="1"></label>
-<label class="fld">Situação<input class="inp" name="sit" maxlength="40" placeholder="Para uso"></label>
+<label class="fld">Situação<input class="inp" name="sit" maxlength="40" placeholder="Para uso" list="dlSit"></label>
 <label class="fld w">Observação<input class="inp" name="obs" maxlength="200"></label>
 <p class="msg w"></p><div class="w"><button class="btn or" type="submit">Cadastrar material</button></div></form></div>
 <div class="box"><h3>Configurações</h3><form id="fCfg" novalidate>
@@ -146,6 +169,7 @@
 <p class="msg"></p><button class="btn" type="submit">Salvar configurações</button></form></div></div>
 </section>
 </main>
+<datalist id="dlSit"></datalist><datalist id="dlEsp"></datalist>
 <footer class="wrap">Estoque Wavemax H7 · conexão protegida · sessão encerra ao fechar o navegador ou após um tempo parado.</footer>
 </div>
 
@@ -156,13 +180,19 @@
 <input class="inp" id="mO" maxlength="120" placeholder="Observação (opcional)" aria-label="Observação">
 <div class="row"><button class="btn in" id="mIn">+ Entrada</button><button class="btn out" id="mOut">− Saída</button></div><p class="msg err" id="mErr"></p></div>
 <div class="sec" id="fEdit" hidden><h4>Corrigir cadastro</h4><form id="fEd" class="grid2" novalidate>
+<label class="fld w">Nome<input class="inp" name="n" maxlength="80"></label>
+<label class="fld">Categoria<select name="cat" class="selCat"></select></label>
+<label class="fld">Unidade<select name="u" class="selU"></select></label>
 <label class="fld">Quantidade contada agora<input class="inp" name="q" type="number" min="0" step="1"></label>
 <label class="fld">Mínimo<input class="inp" name="min" type="number" min="0" step="1" placeholder="padrão"></label>
+<label class="fld">Área<select name="area" class="selArea"></select></label>
+<label class="fld">Local especial<input class="inp" name="esp" maxlength="40" list="dlEsp"></label>
 <label class="fld">Estante<select name="est" class="selEst"><option value="">—</option></select></label>
 <label class="fld">Prateleira<select name="pra" class="selPra"><option value="">—</option></select></label>
-<label class="fld">Situação<input class="inp" name="sit" maxlength="40"></label>
-<label class="fld">Local especial<input class="inp" name="esp" maxlength="40"></label>
+<label class="fld">Unidades por embalagem<input class="inp" name="porcx" type="number" min="1" step="1"></label>
+<label class="fld">Situação<input class="inp" name="sit" maxlength="40" list="dlSit"></label>
 <label class="fld w">Observação<input class="inp" name="obs" maxlength="200"></label>
+<label class="fld w">Motivo da correção (opcional)<input class="inp" name="motivo" maxlength="120" placeholder="Ex.: nome digitado errado, contagem do mês"></label>
 <p class="msg err w" id="edErr"></p>
 <div class="w row"><button class="btn" type="submit">Salvar correção</button><button class="btn gh" type="button" id="edDel">Excluir material</button></div></form></div>
 <div class="sec"><h4>Últimas movimentações deste material</h4><div class="hist" id="fHist"></div></div>

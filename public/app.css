@@ -218,3 +218,40 @@ footer{padding:30px 0 50px;color:var(--mut);font-size:13px}
 @media(max-width:600px){.dl,.grid2{grid-template-columns:1fr}.urow{grid-template-columns:1fr}.urow .acts{justify-content:flex-start}.mebtn .nmtxt{display:none}
 .stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7.5em;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut);font-size:12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+
+/* importar da planilha */
+textarea.inp{min-height:150px;padding:12px;font-family:ui-monospace,Consolas,monospace;font-size:13px;resize:vertical;line-height:1.4}
+.prev{display:grid;gap:6px;margin:12px 0;max-height:340px;overflow:auto}
+.pv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 10px;border-radius:10px;background:var(--bg);font-size:14px}
+.pv small{grid-column:1/-1;color:var(--mut)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin:10px 0 14px}
+.step{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:14px;background:var(--bg)}
+.step b{color:var(--or)}
+.prog{height:8px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0}
+.prog i{display:block;height:100%;width:0;background:var(--or);transition:width .2s}
+
+/* configuração das listas */
+.lsts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px;margin:12px 0}
+.lst{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.lst h4{margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+.lit{display:grid;gap:6px;max-height:290px;overflow:auto;padding-right:2px}
+.li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center}
+.li .inp{padding:7px 10px;font-size:14px}
+.li.add{grid-template-columns:minmax(0,1fr) auto;margin-top:8px}
+.lx{border:0;background:none;color:var(--bad);font-size:20px;line-height:1;cursor:pointer;width:28px;height:28px;border-radius:8px}
+.lx:hover:not(:disabled){background:var(--badbg)}.lx:disabled{color:var(--mut);opacity:.35;cursor:not-allowed}
+.chks{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px}.chk{display:flex;gap:6px;align-items:center;font-size:14px;font-weight:500}
+.lopts{margin-bottom:6px}
+.btn.sm{padding:6px 12px;font-size:13px;min-height:0}
+/* relatórios */
+.rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;margin-top:16px}
+.rh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}.rh h3{margin:0}
+.rbox .scroll{max-height:360px;overflow:auto}
+.rbox table{width:100%;border-collapse:collapse;font-size:14px}.rbox th{text-align:left;position:sticky;top:0;background:var(--card)}
+.rbox th,.rbox td{padding:6px 8px;border-bottom:1px solid var(--line)}
+@media print{
+  body.imprimindo header,body.imprimindo nav,body.imprimindo main>section:not(#relatorios),body.imprimindo .toasts,body.imprimindo #rPrint,body.imprimindo [data-cp],body.imprimindo dialog{display:none!important}
+  body.imprimindo .rbox .scroll{max-height:none;overflow:visible}
+  body.imprimindo .box{box-shadow:none;break-inside:avoid}
+}
+.li .inp{min-height:36px;background:var(--card)}

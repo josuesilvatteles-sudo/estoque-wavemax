@@ -1,10 +1,9 @@
 'use strict';
 (() => {
 const $ = id => document.getElementById(id);
-const AREA = 'Área principal', EMB = ['Caixas', 'Sacos', 'Maços', 'Pacotes'];
-const CATS = ['Antena / rádio', 'Bateria e energia', 'Cabo de rede / patch cord', 'Cabo e fibra', 'Caixa de emenda / CTO', 'Câmera e vigilância', 'Conector / adaptador', 'Embalagem', 'Equipamento de rede', 'Equipamento para verificar', 'Escritório / limpeza', 'Ferramenta', 'Fonte / carregador', 'Informática (monitor, GPS)', 'Modem / roteador', 'ONU', 'Splitter', 'Suporte de ONU', 'Suporte e ferragem', 'Outros'];
-const EST = Array.from({ length: 8 }, (_, i) => 'Estante ' + (i + 1));
-const PRA = ['Prateleira 1', 'Prateleira 2', 'Prateleira 3', 'Prateleira 4', 'Prateleira 5', 'Prateleira 6', 'Chão'];
+let AREA = 'Área principal', EMB = ['Caixas', 'Sacos', 'Maços', 'Pacotes'], SEMALERTA = ['Área principal', 'Sala 2 (ONUs)'];
+let CATS = ['Outros'], EST = [], PRA = [], AREAS = ['Barracão (externo)', 'Área principal', 'Sala 2 (ONUs)'], UNIDADES = ['Unidades'], SITS = [], LOCS = [];
+let LISTAS = null, EDS = [];
 const PAPEL = { admin: 'Administrador', operador: 'Operador', consulta: 'Consulta', pendente: 'Aguardando' };
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const norm = t => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -135,14 +134,14 @@ $('fSenha').addEventListener('submit', async e => {
 async function carregar(primeira) {
   try {
     const r = await api('GET', '/api/estado');
-    MAT = r.materiais || []; CFG = r.config || {}; MOVS = r.movs || []; NOMES = r.nomes || {};
+    MAT = r.materiais || []; CFG = r.config || {}; MOVS = r.movs || []; NOMES = r.nomes || {}; EDS = r.edicoes || []; if (r.listas) listasUI(r.listas);
     if (ME && ME.papel === 'admin') { try { USERS = (await api('GET', '/api/usuarios')).usuarios || []; } catch { } }
     tudo(primeira);
   } catch (x) { if (x.status !== 401) toast(x.erro, true); }
 }
 const minPadrao = () => num(CFG.minPadrao) ?? 20;
 const minimo = it => num(it.min) ?? minPadrao();
-const alertavel = it => it.area !== AREA && !String(it.area || '').startsWith('Sala 2');
+const alertavel = it => !SEMALERTA.includes(it.area);
 const local = it => it.area === AREA ? [AREA, it.est, it.pra].filter(Boolean).join(' › ') : [it.area || 'Sem local', it.esp].filter(Boolean).join(' › ');
 function status(it) {
   const a = num(it.atual);
@@ -204,15 +203,15 @@ function kpis() {
 function mapa() {
   let h = '';
   EST.forEach(E => { const tot = MAT.filter(i => i.area === AREA && i.est === E).length;
-    h += `<div class="est"><h3>${E}<span>${tot} ${tot === 1 ? 'item' : 'itens'}</span></h3>`;
-    PRA.forEach(p => { const n = MAT.filter(i => i.area === AREA && i.est === E && (i.pra || 'Chão') === p).length; h += `<button class="pr ${n ? 'has' : 'e0'}" data-e="${E}" data-p="${p}">${p.replace('Prateleira ', 'P')}${n ? `<b>${n}</b>` : ''}</button>`; });
+    h += `<div class="est"><h3>${esc(E)}<span>${tot} ${tot === 1 ? 'item' : 'itens'}</span></h3>`;
+    PRA.forEach(p => { const n = MAT.filter(i => i.area === AREA && i.est === E && (i.pra || 'Chão') === p).length; h += `<button class="pr ${n ? 'has' : 'e0'}" data-e="${esc(E)}" data-p="${esc(p)}">${esc(p).replace('Prateleira ', 'P')}${n ? `<b>${n}</b>` : ''}</button>`; });
     h += '</div>'; });
   $('map').innerHTML = h;
   const o = {}; MAT.filter(i => i.area !== AREA).forEach(i => { const k = local(i); o[k] = (o[k] || 0) + 1; });
   $('outros').innerHTML = Object.entries(o).map(([k, n]) => `<button class="pr" data-o="${esc(k)}"><span><strong>${esc(k)}</strong><br><span class="small">${n} materiais</span></span><b>${n}</b></button>`).join('');
 }
 $('map').addEventListener('click', e => { const b = e.target.closest('.pr'); if (!b) return; SHELF = [b.dataset.e, b.dataset.p]; $('q').value = ''; $('shelfTxt').textContent = b.dataset.e + ' › ' + b.dataset.p; $('shelfTag').hidden = false; setF('all'); busca(true); $('buscar').scrollIntoView(); if (!filtrados().length) fala('Essa prateleira está vazia no cadastro.'); });
-$('outros').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return; SHELF = null; $('shelfTag').hidden = true; setF(b.dataset.o.startsWith('Barracão') ? 'bar' : 'all'); $('buscar').scrollIntoView(); });
+$('outros').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return; SHELF = null; $('shelfTag').hidden = true; setF(!b.dataset.o.startsWith(AREA) ? 'bar' : 'all'); $('buscar').scrollIntoView(); });
 
 // ---------- repor ----------
 function textoMsg() {
@@ -254,13 +253,19 @@ const celula = v => String(v ?? '').replace(/[\t\r\n]+/g, ' ').replace(/^[=+\-@]
 $('cpHist').onclick = async () => {
   const L = histLista().filter(m => !m.ep).reverse(); if (!L.length) return toast('Nada para copiar neste filtro.', true);
   const tsv = L.map(m => [dStr(m.ts), m.tipo, m.n, m.q, m.u, m.de, m.para, NOMES[m.uid] || '', m.obs || (m.tipo === 'Entrada' ? 'CHEGOU MAIS' : 'SAIU MATERIAL')].map(celula).join('\t')).join('\r\n');
-  toast(await copiar(tsv) ? 'Copiado: ' + L.length + ' linha(s). Excel › aba Importar › A2 › Ctrl+V' : 'Não consegui copiar neste navegador.', false);
+  toast(await copiar(tsv) ? 'Copiado: ' + L.length + ' linha(s). Excel › aba Importar › A7 › Ctrl+V › IMPORTAR LANÇAMENTOS' : 'Não consegui copiar neste navegador.', false);
 };
 
 // ---------- ficha ----------
-document.querySelectorAll('.selEst').forEach(s => s.insertAdjacentHTML('beforeend', EST.map(e => `<option>${e}</option>`).join('')));
-document.querySelectorAll('.selPra').forEach(s => s.insertAdjacentHTML('beforeend', PRA.map(p => `<option>${p}</option>`).join('')));
-$('novoCat').innerHTML = CATS.map(c => `<option>${esc(c)}</option>`).join('');
+const opts = (L, vazio) => (vazio ? '<option value="">—</option>' : '') + L.map(x => `<option>${esc(x)}</option>`).join('');
+function listasUI(L) {
+  if (L) { LISTAS = L; AREA = L.areaEst; EMB = L.embalagens || []; SEMALERTA = L.semAlerta || []; CATS = L.categorias; EST = L.estantes; PRA = L.prateleiras; AREAS = L.areas; UNIDADES = L.unidades; SITS = L.situacoes || []; LOCS = L.locais || []; }
+  const pre = (sel, html) => document.querySelectorAll(sel).forEach(el => { if (el.closest('form') && el.closest('form').contains(document.activeElement)) return; const v = el.value; el.innerHTML = html; if ([...el.options].some(o => o.value === v)) el.value = v; });
+  pre('.selEst', opts(EST, true)); pre('.selPra', opts(PRA, true)); pre('.selCat', opts(CATS)); pre('.selU', opts(UNIDADES)); pre('.selArea', opts(AREAS));
+  $('dlSit').innerHTML = opts(SITS); $('dlEsp').innerHTML = opts(LOCS);
+  $('chipArea').textContent = AREA; $('mapaTxt').textContent = AREA + ': ' + EST.length + (EST.length === 1 ? ' estante' : ' estantes');
+  $('alertaTxt').textContent = AREAS.filter(a => !SEMALERTA.includes(a)).join(', ') || 'nenhuma área';
+}
 function ficha(id, manter) {
   const it = MAT.find(m => m.id === id); if (!it) return; cur = id;
   const a = num(it.atual), s = status(it);
@@ -272,7 +277,7 @@ function ficha(id, manter) {
   $('fDl').innerHTML = L.map(r => `<div class="${r[2] ? 'w' : ''}"><dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd></div>`).join('');
   $('fMov').hidden = !ME || ME.papel === 'consulta'; $('fEdit').hidden = !ME || ME.papel !== 'admin';
   if (!manter) { ['mQ', 'mP', 'mO'].forEach(k => { $(k).value = ''; }); $('mErr').textContent = ''; $('edErr').textContent = '';
-    if (ME && ME.papel === 'admin') { const f = $('fEd'); f.q.value = a ?? ''; f.min.value = num(it.min) ?? ''; f.est.value = it.est || ''; f.pra.value = it.pra || ''; f.sit.value = it.sit || ''; f.esp.value = it.esp || ''; f.obs.value = it.obs || ''; $('edDel').dataset.c = ''; $('edDel').textContent = 'Excluir material'; } }
+    if (ME && ME.papel === 'admin') { const f = $('fEd'); f.n.value = it.n || ''; f.cat.value = it.cat || ''; f.u.value = it.u || ''; f.area.value = it.area || ''; f.porcx.value = num(it.porcx) ?? ''; f.motivo.value = ''; f.q.value = a ?? ''; f.min.value = num(it.min) ?? ''; f.est.value = it.est || ''; f.pra.value = it.pra || ''; f.sit.value = it.sit || ''; f.esp.value = it.esp || ''; f.obs.value = it.obs || ''; $('edDel').dataset.c = ''; $('edDel').textContent = 'Excluir material'; } }
   const H = MOVS.filter(m => m.mid === id).slice(0, 30);
   $('fHist').innerHTML = H.length ? H.map(m => `<div class="hi"><span><span class="tag ${m.tipo === 'Entrada' ? 't-ok' : 't-bad'}">${esc(m.tipo)}</span> ${esc(m.tipo === 'Entrada' ? 'de ' + m.de : 'para ' + m.para)}${m.ep ? ' · estornado' : ''}</span><b>${m.tipo === 'Entrada' ? '+' : '−'}${fmt(m.q)}</b><small>${dStr(m.ts)} ${hStr(m.ts)} · ${esc(quem(m.uid))}${m.obs ? ' · ' + esc(m.obs) : ''}</small></div>`).join('') : '<p class="small">Nenhuma movimentação registrada ainda.</p>';
   if (!$('ficha').open) $('ficha').showModal();
@@ -297,8 +302,11 @@ $('mIn').onclick = e => lancar('Entrada', e.currentTarget); $('mOut').onclick = 
 const intOuNada = v => { v = String(v).trim(); if (v === '') return null; const n = Number(v); return Number.isInteger(n) && n >= 0 ? n : NaN; };
 $('fEd').addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, b = f.querySelector('button[type=submit]'); const it = MAT.find(m => m.id === cur); if (!it) return;
-  const d = { q: intOuNada(f.q.value), min: intOuNada(f.min.value), est: f.est.value, pra: f.pra.value, sit: f.sit.value.trim(), esp: f.esp.value.trim(), obs: f.obs.value.trim() };
-  if (Number.isNaN(d.q) || Number.isNaN(d.min)) { $('edErr').textContent = 'Quantidade e mínimo precisam ser números inteiros.'; return; }
+  const d = { n: f.n.value.trim(), cat: f.cat.value, u: f.u.value, area: f.area.value, q: intOuNada(f.q.value), min: intOuNada(f.min.value), porcx: intOuNada(f.porcx.value), est: f.est.value, pra: f.pra.value, sit: f.sit.value.trim(), esp: f.esp.value.trim(), obs: f.obs.value.trim(), motivo: f.motivo.value.trim() };
+  if (!d.n) { $('edErr').textContent = 'O nome não pode ficar vazio.'; return; }
+  if ([d.q, d.min, d.porcx].some(Number.isNaN)) { $('edErr').textContent = 'Quantidade, mínimo e unidades por embalagem precisam ser números inteiros.'; return; }
+  if (d.porcx === 0) { $('edErr').textContent = 'Unidades por embalagem precisa ser 1 ou mais.'; return; }
+  if (d.area === AREA && (!d.est || !d.pra)) { $('edErr').textContent = `Na ${AREA}, escolha estante e prateleira.`; return; }
   ocupado(b, true); try { await api('PUT', '/api/materiais/' + encodeURIComponent(it.id), d); await carregar(false); ficha(it.id); toast('Cadastro corrigido.'); } catch (x) { $('edErr').textContent = x.erro; } finally { ocupado(b, false); }
 });
 $('edDel').onclick = async () => {
@@ -341,7 +349,7 @@ $('fNovo').addEventListener('submit', async e => {
   if (!d.n) return msg(f, 'Digite o nome do material.');
   if ([d.q, d.min, d.porcx].some(Number.isNaN)) return msg(f, 'Quantidade, mínimo e unidades por embalagem precisam ser números inteiros.');
   if (d.porcx === 0) return msg(f, 'Unidades por embalagem precisa ser 1 ou mais.');
-  if (d.area === AREA && (!d.est || !d.pra)) return msg(f, 'Na Área principal, escolha estante e prateleira.');
+  if (d.area === AREA && (!d.est || !d.pra)) return msg(f, `Na ${AREA}, escolha estante e prateleira.`);
   ocupado(b, true); try { await api('POST', '/api/materiais', d); f.reset(); msg(f, 'Material cadastrado.', true); await carregar(false); } catch (x) { msg(f, x.erro); } finally { ocupado(b, false); }
 });
 function preencherCfg() { const f = $('fCfg'); if (f.contains(document.activeElement)) return; f.gerente.value = CFG.gerente || ''; f.tel.value = CFG.tel || ''; f.minPadrao.value = num(CFG.minPadrao) ?? 20; }
@@ -352,7 +360,7 @@ $('fCfg').addEventListener('submit', async e => {
 });
 
 function tudo(primeira) {
-  busca(primeira); kpis(); mapa(); repor(); historico(); usuarios(); preencherCfg();
+  busca(primeira); kpis(); mapa(); repor(); historico(); relatorios(); usuarios(); preencherCfg(); listasEditor();
   const cats = [...new Set(MAT.map(i => i.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt'));
   const cs = $('cat'), cv = cs.value; cs.innerHTML = '<option value="">Todas as categorias</option>' + cats.map(c => `<option>${esc(c)}</option>`).join(''); cs.value = cats.includes(cv) ? cv : ''; CAT = cs.value;
   if ($('ficha').open && cur && !$('ficha').contains(document.activeElement)) ficha(cur, true);
@@ -365,4 +373,190 @@ const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting
   try { const r = await api('GET', '/api/sessao'); await entrou(r.usuario); }
   catch { mostrar('auth'); aba(false); }
 })();
+
+// ---------- importar da planilha ----------
+let PLANO = [];
+const COLS = { material: 'n', nome: 'n', 'item / modelo': 'n', categoria: 'cat', quantidade: 'q', unidade: 'u', area: 'area', estante: 'est', prateleira: 'pra', 'local especial': 'esp', situacao: 'sit', observacao: 'obs', 'unidades por embalagem': 'porcx', minimo: 'min' };
+const LST_EXCEL = { estantes: 'est', prateleiras: 'pra', areas: 'area', 'area / local principal': 'area', unidades: 'u', unidade: 'u', categorias: 'cat', categoria: 'cat', embalagem: 'emb', embalagens: 'emb', situacao: 'sit', situacoes: 'sit', 'locais especiais': 'esp', 'local especial': 'esp' };
+const CAMPO_LST = { est: 'estantes', pra: 'prateleiras', area: 'areas', u: 'unidades', cat: 'categorias', emb: 'embalagens', sit: 'situacoes', esp: 'locais' };
+const achar = (L, v) => L.find(x => norm(x).trim() === norm(v).trim());
+function lerTabela(txt) {
+  const todas = txt.replace(/\r/g, '').split('\n');
+  const iL = todas.findIndex(l => norm(l.split('\t')[0]).trim() === '#listas');
+  const linhas = (iL >= 0 ? todas.slice(0, iL) : todas).filter(l => l.trim());
+  const ex = {};
+  if (iL >= 0) todas.slice(iL + 1).forEach(l => { const c = l.split('\t').map(x => x.trim()); const k = LST_EXCEL[norm(c[0]).replace(/\s+/g, ' ').trim()]; if (k) ex[CAMPO_LST[k]] = [...new Set(c.slice(1).filter(x => x && !/^[—-]+$/.test(x)).map(x => x.slice(0, 40)))]; });
+  if (linhas.length < 2) return { erro: 'Cole a tabela inteira, com a linha de títulos (Material, Categoria, Quantidade…).' };
+  const cab = linhas[0].split('\t').map(c => COLS[norm(c).trim()] || null);
+  if (!cab.includes('n')) return { erro: 'Não achei a coluna "Material". Use o botão COPIAR CADASTRO PARA O SITE da planilha.' };
+  if (linhas.length > 1001) return { erro: 'São linhas demais (máximo 1000 materiais).' };
+  // na planilha a coluna de estantes também tem estruturas (Barracão, Sala 2); no mapa entram só as que começam com "Estante"
+  if (ex.estantes) ex.estantes = ex.estantes.filter(x => norm(x).startsWith('estante') || achar(EST, x));
+  const areasRef = ex.areas || AREAS;
+  const rows = [];
+  for (let i = 1; i < linhas.length; i++) {
+    const cel = linhas[i].split('\t'); const o = {};
+    cab.forEach((k, j) => { if (k) o[k] = (cel[j] || '').trim(); });
+    if (!o.n) continue;
+    for (const k of ['q', 'min', 'porcx']) { if (o[k] === undefined || o[k] === '') { o[k] = null; continue; } const v = Number(String(o[k]).replace(/\./g, '').replace(',', '.')); o[k] = Number.isFinite(v) && v >= 0 ? Math.round(v) : null; }
+    o.area = achar(areasRef, o.area || '') || achar(AREAS, o.area || '') || o.area || areasRef[0];
+    const ondeEst = (ex.estantes || []).concat(EST), ondePra = (ex.prateleiras || []).concat(PRA);
+    o.est = o.est ? (achar(ondeEst, o.est) || o.est) : ''; o.pra = o.pra ? (achar(ondePra, o.pra) || o.pra) : '';
+    o.u = o.u ? (achar((ex.unidades || []).concat(UNIDADES), o.u) || o.u) : 'Unidades';
+    o.cat = o.cat ? (achar((ex.categorias || []).concat(CATS), o.cat) || o.cat) : '';
+    if (o.area === AREA && (!o.est || !o.pra)) o._aviso = 'sem estante/prateleira na planilha';
+    if (o.area !== AREA) { o.est = ''; o.pra = ''; }
+    rows.push(o);
+  }
+  return { rows, ex };
+}
+const ROT = { estantes: 'estante', prateleiras: 'prateleira', areas: 'área', unidades: 'unidade', categorias: 'categoria', embalagens: 'embalagem', situacoes: 'situação', locais: 'local' };
+function novasListas(rows, ex) {
+  // resultado: listas do Excel (quando vieram) + tudo que algum material ainda usa
+  const L = {}, mais = [], menos = [];
+  const usados = { est: [], pra: [], area: [], u: [], cat: [] };
+  MAT.concat(rows).forEach(m => Object.keys(usados).forEach(k => { if (m[k]) usados[k].push(m[k]); }));
+  for (const [campo, k] of Object.entries(CAMPO_LST)) {
+    const atual = LISTAS[k] || [];
+    let base = ex[k] ? ex[k].slice() : atual.slice();
+    (usados[campo] || []).forEach(v => { if (!achar(base, v)) base.push(achar(atual, v) || v); });
+    base = base.map(v => achar(atual, v) || v);
+    base.forEach(v => { if (!achar(atual, v)) mais.push(`${ROT[k]} "${v}"`); });
+    atual.forEach(v => { if (!achar(base, v)) menos.push(`${ROT[k]} "${v}"`); });
+    L[k] = base;
+  }
+  if (!L.areas.includes(AREA)) L.areas.unshift(AREA);
+  L.embalagens = L.embalagens.filter(x => achar(L.unidades, x));
+  return { L, mais, menos };
+}
+function planejar(rows) {
+  const plano = []; const usados = new Set();
+  rows.forEach(o => {
+    const cand = MAT.filter(m => norm(m.n) === norm(o.n) && !usados.has(m.id));
+    const it = cand.find(m => m.area === o.area && (m.est || '') === (o.est || '') && (m.pra || '') === (o.pra || '')) || cand.find(m => m.area === o.area) || cand[0];
+    if (o._aviso && !it) { plano.push({ tipo: 'erro', o, txt: `Na ${AREA} precisa de estante e prateleira.` }); return; }
+    if (o._aviso && it) { o.est = it.est; o.pra = it.pra; }
+    if (!it) { plano.push({ tipo: 'novo', o }); return; }
+    usados.add(it.id);
+    const mud = [];
+    if (o.q !== null && o.q !== it.atual) mud.push(`quantidade ${it.atual ?? '—'} → ${o.q}`);
+    [['cat', 'categoria'], ['u', 'unidade'], ['sit', 'situação'], ['obs', 'observação'], ['esp', 'local especial']].forEach(([k, nm]) => { if (o[k] !== undefined && (o[k] || '') !== (it[k] || '') && !(k === 'cat' && !o[k])) mud.push(nm); });
+    if ((o.min ?? null) !== (num(it.min) ?? null)) mud.push('mínimo');
+    if ((o.porcx ?? null) !== (num(it.porcx) ?? null)) mud.push('unidades por embalagem');
+    if (o.area !== it.area || (o.est || '') !== (it.est || '') || (o.pra || '') !== (it.pra || '')) mud.push('local');
+    plano.push({ tipo: mud.length ? 'muda' : 'igual', o, it, mud });
+  });
+  const so = MAT.filter(m => !usados.has(m.id));
+  return { plano, so };
+}
+let LST_PLANO = null;
+$('impVer').onclick = () => {
+  const r = lerTabela($('impTxt').value); $('impOk').hidden = true; $('impPrev').innerHTML = '';
+  if (r.erro) { $('impMsg').textContent = r.erro; $('impMsg').className = 'msg err'; return; }
+  const { plano, so } = planejar(r.rows); PLANO = plano;
+  const nl = novasListas(r.rows, r.ex); LST_PLANO = nl.mais.length || nl.menos.length ? nl.L : null;
+  const n = t => plano.filter(p => p.tipo === t).length;
+  $('impMsg').className = 'msg ok';
+  $('impMsg').textContent = `${r.rows.length} materiais na planilha: ${n('novo')} novos, ${n('muda')} com mudança, ${n('igual')} iguais${n('erro') ? ', ' + n('erro') + ' com problema' : ''}. ${so.length} existem só no site (não serão apagados).`;
+  const lstHtml = LST_PLANO ? `<div class="pv"><b>Listas do estoque</b><span class="tag t-warn">Muda</span><small>${esc([nl.mais.length ? 'entra: ' + nl.mais.join(', ') : '', nl.menos.length ? 'sai: ' + nl.menos.join(', ') : ''].filter(Boolean).join(' · '))}</small></div>` : '';
+  $('impPrev').innerHTML = lstHtml + plano.filter(p => p.tipo !== 'igual').map(p => `<div class="pv"><b>${esc(p.o.n)}</b><span class="tag ${p.tipo === 'novo' ? 't-ok' : p.tipo === 'erro' ? 't-bad' : 't-warn'}">${p.tipo === 'novo' ? 'Novo' : p.tipo === 'erro' ? 'Problema' : 'Muda'}</span><small>${esc(p.tipo === 'novo' ? local(p.o) + (p.o.q !== null ? ' · ' + p.o.q + ' ' + p.o.u : ' · sem contagem') : p.tipo === 'erro' ? p.txt : p.mud.join(', '))}</small></div>`).join('') || '<p class="small">Nada para mudar: o site já está igual à planilha.</p>';
+  if (lstHtml && $('impPrev').querySelector('.small')) $('impPrev').querySelector('.small').remove();
+  $('impOk').hidden = !LST_PLANO && !plano.some(p => p.tipo === 'novo' || p.tipo === 'muda');
+};
+$('impLimpa').onclick = () => { $('impTxt').value = ''; $('impPrev').innerHTML = ''; $('impMsg').textContent = ''; $('impOk').hidden = true; PLANO = []; };
+$('impOk').onclick = async () => {
+  const b = $('impOk'), tarefas = PLANO.filter(p => p.tipo === 'novo' || p.tipo === 'muda'); if (!tarefas.length && !LST_PLANO) return;
+  if (b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = `Confirmar: mudar ${tarefas.length} material(is)?`; setTimeout(() => { b.dataset.c = ''; b.textContent = 'Aplicar no site'; }, 4000); return; }
+  b.dataset.c = ''; ocupado(b, true); $('impProg').hidden = false; let feitos = 0, erros = 0; const falhas = [];
+  if (LST_PLANO) { try { const r = await api('PUT', '/api/listas', { ...LST_PLANO, areaEst: AREA, semAlerta: SEMALERTA, motivo: 'importado da planilha' }); listasUI(r.listas); } catch (x) { ocupado(b, false); $('impProg').hidden = true; $('impMsg').className = 'msg err'; $('impMsg').textContent = 'Não consegui atualizar as listas: ' + x.erro; return; } }
+  for (const p of tarefas) {
+    try {
+      const o = p.o; const dados = { n: o.n, cat: o.cat, u: o.u, q: o.q, min: o.min, porcx: o.porcx, area: o.area, est: o.est, pra: o.pra, esp: o.esp, sit: o.sit, obs: o.obs };
+      if (p.tipo === 'novo') await api('POST', '/api/materiais', { ...dados, motivo: 'importado da planilha' });
+      else { const body = { motivo: 'importado da planilha', cat: o.cat, u: o.u, area: o.area, est: o.est, pra: o.pra, esp: o.esp, sit: o.sit, obs: o.obs, min: o.min, porcx: o.porcx };
+        if (o.q !== null && o.q !== p.it.atual) body.q = o.q;
+        await api('PUT', '/api/materiais/' + p.it.id, body); }
+      feitos++;
+    } catch (x) { erros++; falhas.push(p.o.n + ': ' + (x.erro || 'erro')); }
+    $('impProg').querySelector('i').style.width = Math.round((feitos + erros) / tarefas.length * 100) + '%';
+  }
+  await carregar(false); ocupado(b, false); b.hidden = true; $('impPrev').innerHTML = '';
+  $('impMsg').className = erros ? 'msg err' : 'msg ok'; $('impMsg').textContent = `Pronto: ${feitos} material(is) atualizados${LST_PLANO ? ' e listas do estoque atualizadas' : ''}${erros ? '. Com erro: ' + falhas.slice(0, 5).join(' | ') : ''}.`; LST_PLANO = null;
+  toast('Importação concluída: ' + feitos + ' material(is).', !!erros); setTimeout(() => { $('impProg').hidden = true; $('impProg').querySelector('i').style.width = '0'; }, 1500);
+};
+
+// ---------- configuração das listas ----------
+const LST_NOMES = [['estantes', 'Estantes'], ['prateleiras', 'Prateleiras'], ['areas', 'Áreas'], ['categorias', 'Categorias'], ['unidades', 'Unidades'], ['situacoes', 'Situações (sugestões)'], ['locais', 'Locais especiais (sugestões)']];
+let ED = null; // { k: [{orig, v}] }
+const usoDe = (k, v) => { const c = { estantes: 'est', prateleiras: 'pra', areas: 'area', categorias: 'cat', unidades: 'u', situacoes: 'sit', locais: 'esp' }[k]; return MAT.filter(m => m[c] === v).length; };
+function listasEditor(forcar) {
+  if (!ME || ME.papel !== 'admin' || !LISTAS) return;
+  if (ED && !forcar && $('lstBox').dataset.sujo === '1') return;
+  ED = {}; LST_NOMES.forEach(([k]) => { ED[k] = (LISTAS[k] || []).map(v => ({ orig: v, v })); });
+  ED._areaEst = LISTAS.areaEst; ED._sem = (LISTAS.semAlerta || []).slice(); ED._emb = (LISTAS.embalagens || []).slice();
+  $('lstBox').dataset.sujo = ''; desenharListas();
+}
+function desenharListas() {
+  $('lsts').innerHTML = LST_NOMES.map(([k, nome]) => `<div class="lst" data-k="${k}"><h4>${nome} <span class="small">${ED[k].length}</span></h4><div class="lit">${ED[k].map((x, i) => { const u = x.orig ? usoDe(k, x.orig) : 0; return `<div class="li"><input class="inp" data-i="${i}" value="${esc(x.v)}" maxlength="40" aria-label="${nome}"><span class="small" title="materiais usando">${u || ''}</span><button class="lx" data-i="${i}" type="button" aria-label="Tirar" ${u ? 'disabled title="Tem material usando"' : ''}>×</button></div>`; }).join('')}</div><div class="li add"><input class="inp" placeholder="Novo item" maxlength="40" aria-label="Novo item em ${nome}"><button class="btn sm" type="button" data-add="${k}">Adicionar</button></div></div>`).join('');
+  const nomesAreas = ED.areas.map(x => x.v.trim()).filter(Boolean);
+  $('lAreaEst').innerHTML = opts(nomesAreas); const ae = ED.areas.find(x => x.orig === ED._areaEst); $('lAreaEst').value = ae ? ae.v : nomesAreas[0];
+  $('lSem').innerHTML = ED.areas.map((x, i) => `<label class="chk"><input type="checkbox" data-a="${i}" ${ED._sem.includes(x.orig || x.v) ? 'checked' : ''}> ${esc(x.v)}</label>`).join('');
+  $('lEmb').innerHTML = ED.unidades.map((x, i) => `<label class="chk"><input type="checkbox" data-u="${i}" ${ED._emb.includes(x.orig || x.v) ? 'checked' : ''}> ${esc(x.v)}</label>`).join('');
+}
+const sujo = () => { $('lstBox').dataset.sujo = '1'; $('lMsg').textContent = 'Mudanças ainda não salvas.'; $('lMsg').className = 'msg'; };
+$('lsts').addEventListener('input', e => { const inp = e.target.closest('input[data-i]'); if (!inp) return; ED[inp.closest('.lst').dataset.k][+inp.dataset.i].v = inp.value; sujo(); });
+$('lsts').addEventListener('change', e => { if (e.target.closest('input[data-i]') && ['areas', 'unidades'].includes(e.target.closest('.lst').dataset.k)) { guardarOpcoes(); desenharListas(); } });
+$('lsts').addEventListener('click', e => {
+  const x = e.target.closest('.lx'); const add = e.target.closest('[data-add]');
+  if (x) { guardarOpcoes(); ED[x.closest('.lst').dataset.k].splice(+x.dataset.i, 1); sujo(); desenharListas(); }
+  if (add) { const inp = add.previousElementSibling, v = inp.value.trim(); if (!v) return inp.focus(); const k = add.dataset.add; if (ED[k].some(y => norm(y.v).trim() === norm(v))) { $('lMsg').textContent = `"${v}" já está na lista.`; $('lMsg').className = 'msg err'; return; } guardarOpcoes(); ED[k].push({ orig: null, v }); sujo(); desenharListas(); const novo = $('lsts').querySelector(`[data-k="${k}"] .add input`); if (novo) novo.focus(); }
+});
+$('lsts').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.add')) { e.preventDefault(); e.target.closest('.add').querySelector('button').click(); } });
+function guardarOpcoes() {
+  const a = ED.areas.find(x => x.v === $('lAreaEst').value); if (a) ED._areaEst = a.orig || a.v;
+  ED._sem = [...$('lSem').querySelectorAll('input:checked')].map(c => { const x = ED.areas[+c.dataset.a]; return x ? x.orig || x.v : null; }).filter(Boolean);
+  ED._emb = [...$('lEmb').querySelectorAll('input:checked')].map(c => { const x = ED.unidades[+c.dataset.u]; return x ? x.orig || x.v : null; }).filter(Boolean);
+}
+['lAreaEst', 'lSem', 'lEmb'].forEach(id => $(id).addEventListener('change', () => { guardarOpcoes(); sujo(); }));
+$('lDesf').onclick = () => { listasEditor(true); $('lMsg').textContent = ''; };
+$('lSalvar').onclick = async () => {
+  guardarOpcoes(); const b = $('lSalvar'), corpo = { ren: {}, motivo: $('lMot').value.trim() };
+  for (const [k, nome] of LST_NOMES) {
+    const vals = ED[k].map(x => x.v.trim());
+    if (vals.some(v => !v)) { $('lMsg').textContent = `Tem item vazio em ${nome}. Escreva o nome ou clique em ×.`; $('lMsg').className = 'msg err'; return; }
+    corpo[k] = vals; corpo.ren[k] = ED[k].filter(x => x.orig && x.orig !== x.v.trim()).map(x => [x.orig, x.v.trim()]);
+  }
+  const novoNome = (lista, orig) => { const x = ED[lista].find(y => y.orig === orig); return x ? x.v.trim() : orig; };
+  corpo.areaEst = novoNome('areas', ED._areaEst); corpo.semAlerta = ED._sem.map(v => novoNome('areas', v)); corpo.embalagens = ED._emb.map(v => novoNome('unidades', v));
+  ocupado(b, true);
+  try { const r = await api('PUT', '/api/listas', corpo); $('lstBox').dataset.sujo = ''; $('lMot').value = ''; listasUI(r.listas); await carregar(false); listasEditor(true); $('lMsg').textContent = 'Configuração salva. Os materiais foram atualizados.'; $('lMsg').className = 'msg ok'; toast('Configuração do estoque salva.'); }
+  catch (x) { $('lMsg').textContent = x.erro; $('lMsg').className = 'msg err'; } finally { ocupado(b, false); }
+};
+
+// ---------- relatórios ----------
+function rPeriodo() { const v = $('rPer').value, d = new Date(); d.setHours(0, 0, 0, 0); let fim = Infinity;
+  if (v === '7') d.setDate(d.getDate() - 6); else if (v === 'mes') d.setDate(1); else if (v === 'mespass') { d.setDate(1); fim = d.getTime(); d.setMonth(d.getMonth() - 1); } else if (v === 'ano') d.setMonth(0, 1); else return [0, Infinity];
+  return [d.getTime(), fim]; }
+function tabela(id, cab, linhas, vazio) {
+  const t = $(id); t.dataset.tsv = [cab].concat(linhas).map(l => l.map(celula).join('\t')).join('\r\n');
+  t.innerHTML = linhas.length ? `<thead><tr>${cab.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${linhas.map(l => `<tr>${l.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>` : `<tbody><tr><td class="small">${esc(vazio)}</td></tr></tbody>`;
+}
+function relatorios() {
+  const [ini, fim] = rPeriodo(); const M = MOVS.filter(m => !m.ep && m.ts >= ini && m.ts < fim);
+  const ent = M.filter(m => m.tipo === 'Entrada'), sai = M.filter(m => m.tipo === 'Saída');
+  $('rSum').innerHTML = `<div><span>Materiais</span><b>${MAT.length}</b></div><div><span>Abaixo do mínimo</span><b class="rd">${MAT.filter(i => status(i).k === 'rep').length}</b></div><div><span>Entradas no período</span><b class="g">${ent.length}</b></div><div><span>Saídas no período</span><b class="rd">${sai.length}</b></div>`;
+  tabela('rRep', ['Material', 'Local', 'Agora', 'Mínimo', 'Repor'], MAT.filter(i => status(i).k === 'rep').sort((a, b) => (a.atual - minimo(a)) - (b.atual - minimo(b))).map(i => [i.n, local(i), fmt(i.atual) + ' ' + i.u, fmt(minimo(i)), (minimo(i) - i.atual > 0 ? fmt(minimo(i) - i.atual) : 'no limite')]), 'Nada abaixo do mínimo.');
+  const ag = {}; sai.forEach(m => { const k = m.mid; ag[k] = ag[k] || { n: m.n, u: m.u, q: 0, v: 0 }; ag[k].q += m.q; ag[k].v++; });
+  tabela('rSai', ['Material', 'Quantidade', 'Vezes'], Object.values(ag).sort((a, b) => b.q - a.q).slice(0, 30).map(x => [x.n, fmt(x.q) + ' ' + x.u, x.v]), 'Nenhuma saída no período.');
+  const pe = {}; M.forEach(m => { const k = quem(m.uid); pe[k] = pe[k] || [0, 0]; pe[k][m.tipo === 'Entrada' ? 0 : 1]++; });
+  tabela('rPes', ['Pessoa', 'Entradas', 'Saídas'], Object.entries(pe).sort((a, b) => (b[1][0] + b[1][1]) - (a[1][0] + a[1][1])).map(([k, v]) => [k, v[0], v[1]]), 'Ninguém lançou no período.');
+  const ca = {}; MAT.forEach(i => { const k = i.cat || 'Sem categoria'; ca[k] = ca[k] || [0, 0, 0]; ca[k][0]++; if (status(i).k === 'rep') ca[k][1]++; if (num(i.atual) === null) ca[k][2]++; });
+  tabela('rCat', ['Categoria', 'Materiais', 'Para repor', 'Sem contagem'], Object.entries(ca).sort((a, b) => a[0].localeCompare(b[0], 'pt')).map(([k, v]) => [k, ...v]), 'Nenhum material.');
+  const lim = Date.now() - 30 * 86400000;
+  tabela('rConf', ['Material', 'Local', 'Agora', 'Última contagem'], MAT.filter(i => num(i.atual) === null || !num(i.baseTs) || i.baseTs < lim).sort((a, b) => (a.baseTs || 0) - (b.baseTs || 0)).map(i => [i.n, local(i), i.atual === null ? 'sem contagem' : fmt(i.atual) + ' ' + i.u, num(i.baseTs) ? dStr(i.baseTs) : '—']), 'Tudo contado nos últimos 30 dias.');
+  tabela('rEd', ['Data', 'Material', 'O que mudou', 'Quem', 'Motivo'], EDS.filter(e => e.ts >= ini && e.ts < fim).slice(0, 200).map(e => [dStr(e.ts) + ' ' + hStr(e.ts), e.n || '', e.mudou, quem(e.uid), e.motivo || '']), 'Nenhuma correção no período.');
+}
+$('rPer').onchange = relatorios;
+document.querySelectorAll('[data-cp]').forEach(b => b.onclick = async () => { const t = $(b.dataset.cp).dataset.tsv || ''; toast(t.includes('\n') && await copiar(t) ? 'Copiado. Cole no Excel com Ctrl+V.' : 'Nada para copiar.', !t.includes('\n')); });
+$('rPrint').onclick = () => { document.body.classList.add('imprimindo'); window.print(); setTimeout(() => document.body.classList.remove('imprimindo'), 500); };
 })();

@@ -73,6 +73,7 @@ CREATE INDEX IF NOT EXISTS movs_mid ON movs(mid, ts);
 CREATE INDEX IF NOT EXISTS movs_ts ON movs(ts);
 CREATE TABLE IF NOT EXISTS config(chave TEXT PRIMARY KEY, valor TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS auditoria(ts INTEGER NOT NULL, evento TEXT NOT NULL, usuario TEXT, ip TEXT);
+CREATE TABLE IF NOT EXISTS edicoes(ts INTEGER NOT NULL, mid TEXT, n TEXT, usuario_id INTEGER, mudou TEXT NOT NULL, motivo TEXT);
 `);
 
 const q = sql => db.prepare(sql);
@@ -123,26 +124,47 @@ const USR_RE = /^[a-z0-9._-]{3,30}$/;
   }
 }
 // ---------------- validação ----------------
-const AREAS = ['Barracão (externo)', 'Área principal', 'Sala 2 (ONUs)'];
-const UNIDADES = ['Unidades', 'Caixas', 'Sacos', 'Maços', 'Pacotes', 'Rolos', 'Metros', 'Peças'];
-const ESTANTES = Array.from({ length: 8 }, (_, i) => 'Estante ' + (i + 1));
-const PRATELEIRAS = ['Prateleira 1', 'Prateleira 2', 'Prateleira 3', 'Prateleira 4', 'Prateleira 5', 'Prateleira 6', 'Chão'];
-const CATS = ['Antena / rádio', 'Bateria e energia', 'Cabo de rede / patch cord', 'Cabo e fibra', 'Caixa de emenda / CTO', 'Câmera e vigilância', 'Conector / adaptador', 'Embalagem', 'Equipamento de rede', 'Equipamento para verificar', 'Escritório / limpeza', 'Ferramenta', 'Fonte / carregador', 'Informática (monitor, GPS)', 'Modem / roteador', 'ONU', 'Splitter', 'Suporte de ONU', 'Suporte e ferragem', 'Outros'];
+// listas padrão; o administrador muda pelo site (Configuração do estoque) ou importando da planilha
+const DEF_LISTAS = {
+  areas: ['Barracão (externo)', 'Área principal', 'Sala 2 (ONUs)'],
+  areaEst: 'Área principal',
+  semAlerta: ['Área principal', 'Sala 2 (ONUs)'],
+  estantes: Array.from({ length: 8 }, (_, i) => 'Estante ' + (i + 1)),
+  prateleiras: ['Prateleira 1', 'Prateleira 2', 'Prateleira 3', 'Prateleira 4', 'Prateleira 5', 'Prateleira 6', 'Chão'],
+  categorias: ['Antena / rádio', 'Bateria e energia', 'Cabo de rede / patch cord', 'Cabo e fibra', 'Caixa de emenda / CTO', 'Câmera e vigilância', 'Conector / adaptador', 'Embalagem', 'Equipamento de rede', 'Equipamento para verificar', 'Escritório / limpeza', 'Ferramenta', 'Fonte / carregador', 'Informática (monitor, GPS)', 'Modem / roteador', 'ONU', 'Splitter', 'Suporte de ONU', 'Suporte e ferragem', 'Outros'],
+  unidades: ['Unidades', 'Caixas', 'Sacos', 'Maços', 'Pacotes', 'Rolos', 'Metros', 'Peças', 'Bobinas'],
+  embalagens: ['Caixas', 'Sacos', 'Maços', 'Pacotes'],
+  situacoes: ['Para uso', 'Limpa', 'Com defeito', 'Para verificar'],
+  locais: ['H7', 'J1']
+};
+const CAMPOS_LISTA = { areas: 'área', estantes: 'estante', prateleiras: 'prateleira', categorias: 'categoria', unidades: 'unidade', embalagens: 'embalagem', situacoes: 'situação', locais: 'local especial' };
+let LISTAS_CACHE = null;
+function getListas() {
+  if (LISTAS_CACHE) return LISTAS_CACHE;
+  let L = {}; try { const r = q('SELECT valor FROM config WHERE chave=?').get('listas'); if (r) L = JSON.parse(r.valor); } catch { }
+  LISTAS_CACHE = { ...DEF_LISTAS, ...L };
+  return LISTAS_CACHE;
+}
+const normT = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 // remove caracteres de controle e limita o tamanho
 const texto = (v, max) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '';
 const inteiro = (v, min, max) => (typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max) ? v : null;
 function validaMaterial(m, novo) {
   if (!m || typeof m !== 'object') return { erro: 'Dados inválidos.' };
-  const d = {};
+  const L = getListas(); const d = {};
+  const daLista = (lista, v) => { const t = texto(v, 40); return t ? (lista.find(x => normT(x) === normT(t)) || null) : ''; };
   d.n = texto(m.n, 80).toUpperCase();
-  if (novo && !d.n) return { erro: 'Digite o nome do material.' };
-  d.cat = CATS.includes(m.cat) ? m.cat : 'Outros';
-  d.u = UNIDADES.includes(m.u) ? m.u : 'Unidades';
-  d.area = AREAS.includes(m.area) ? m.area : 'Barracão (externo)';
-  d.est = ESTANTES.includes(m.est) ? m.est : '';
-  d.pra = PRATELEIRAS.includes(m.pra) ? m.pra : '';
-  if (d.area === 'Área principal' && (!d.est || !d.pra)) return { erro: 'Na Área principal, escolha estante e prateleira.' };
-  if (d.area !== 'Área principal') { d.est = ''; d.pra = ''; }
+  if (!d.n) return { erro: 'Digite o nome do material.' };
+  d.cat = daLista(L.categorias, m.cat); if (d.cat === null) return { erro: `A categoria "${texto(m.cat, 40)}" não existe. Cadastre em Configuração do estoque.` };
+  if (!d.cat) d.cat = L.categorias.includes('Outros') ? 'Outros' : L.categorias[0];
+  d.u = daLista(L.unidades, m.u); if (d.u === null) return { erro: `A unidade "${texto(m.u, 40)}" não existe. Cadastre em Configuração do estoque.` };
+  if (!d.u) d.u = L.unidades[0];
+  d.area = daLista(L.areas, m.area); if (d.area === null) return { erro: `A área "${texto(m.area, 40)}" não existe. Cadastre em Configuração do estoque.` };
+  if (!d.area) d.area = L.areas[0];
+  d.est = daLista(L.estantes, m.est); if (d.est === null) return { erro: `A estante "${texto(m.est, 40)}" não existe. Cadastre em Configuração do estoque.` };
+  d.pra = daLista(L.prateleiras, m.pra); if (d.pra === null) return { erro: `A prateleira "${texto(m.pra, 40)}" não existe. Cadastre em Configuração do estoque.` };
+  if (d.area === L.areaEst && (!d.est || !d.pra)) return { erro: `Na ${L.areaEst}, escolha estante e prateleira.` };
+  if (d.area !== L.areaEst) { d.est = ''; d.pra = ''; }
   d.esp = texto(m.esp, 40); d.sit = texto(m.sit, 40); d.obs = texto(m.obs, 200);
   for (const k of ['q', 'min', 'porcx']) {
     if (m[k] === null || m[k] === undefined || m[k] === '') { d[k] = null; continue; }
@@ -190,6 +212,7 @@ function limite(chave, max, janelaMs) {
   return b.n <= max;
 }
 setInterval(() => { const t = now(); for (const [k, b] of baldes) if (t > b.fim) baldes.delete(k); q('DELETE FROM sessoes WHERE expira<?').run(t); }, 60000).unref();
+const registrar = (mid, n, uid, mudou, motivo) => { try { q('INSERT INTO edicoes VALUES(?,?,?,?,?,?)').run(now(), mid, n, uid, String(mudou).slice(0, 400), texto(motivo, 120)); } catch { } };
 function auditar(evento, usuario, ip) { try { q('INSERT INTO auditoria VALUES(?,?,?,?)').run(now(), evento, usuario || null, ip || null); } catch { } }
 
 // ---------------- HTTP ----------------
@@ -336,7 +359,8 @@ rota('POST', '/api/senha', 'consulta', async (req, res, s, ip) => {
 rota('GET', '/api/estado', 'consulta', (req, res) => {
   const movs = q('SELECT id,ts,tipo,mid,n,q,u,de,para,obs,usuario_id AS uid, estornado_por AS ep FROM movs ORDER BY ts DESC LIMIT 3000').all();
   const nomes = {}; q('SELECT id,nome FROM usuarios').all().forEach(r => { nomes[r.id] = r.nome; });
-  json(res, 200, { materiais: listaMateriais(), config: getConfig(), movs, nomes });
+  const edicoes = q('SELECT ts,mid,n,usuario_id AS uid,mudou,motivo FROM edicoes ORDER BY ts DESC LIMIT 500').all();
+  json(res, 200, { materiais: listaMateriais(), config: getConfig(), listas: getListas(), movs, nomes, edicoes });
 });
 
 rota('POST', '/api/movs', 'operador', async (req, res, s) => {
@@ -349,7 +373,7 @@ rota('POST', '/api/movs', 'operador', async (req, res, s) => {
   if (!r) return erro(res, 404, 'Material não encontrado.');
   const d = JSON.parse(r.dados); const a = atual(r.id, d);
   const lugar = texto(b.lugar, 60), obs = texto(b.obs, 120);
-  const local = d.area === 'Área principal' ? [d.area, d.est, d.pra].filter(Boolean).join(' › ') : [d.area, d.esp].filter(Boolean).join(' › ');
+  const local = d.area === getListas().areaEst ? [d.area, d.est, d.pra].filter(Boolean).join(' › ') : [d.area, d.esp].filter(Boolean).join(' › ');
   if (tipo === 'Saída') {
     if (a === null) return erro(res, 400, 'Esse material está sem contagem. A administração precisa contar antes.');
     if (qtd > a) return erro(res, 400, `Saída maior que o estoque (${a} ${d.u}).`);
@@ -373,30 +397,87 @@ rota('DELETE', '/api/movs/:id', 'operador', (req, res, s, _ip, p) => {
 rota('POST', '/api/materiais', 'admin', async (req, res, s) => {
   const b = await lerCorpo(req, 4096); const v = validaMaterial(b, true);
   if (v.erro) return erro(res, 400, v.erro);
-  const local = x => x.area === 'Área principal' ? [x.area, x.est, x.pra].join('|') : [x.area, x.esp].join('|');
+  const local = x => x.area === getListas().areaEst ? [x.area, x.est, x.pra].join('|') : [x.area, x.esp].join('|');
   if (listaMateriais().some(m => m.n === v.dados.n && local(m) === local(v.dados))) return erro(res, 409, 'Já existe esse material nesse local.');
   const ord = (q('SELECT MAX(ord) AS m FROM materiais').get().m || 0) + 1;
   const id = novoId('m');
   q('INSERT INTO materiais VALUES(?,?,?,?)').run(id, ord, JSON.stringify({ ...v.dados, baseTs: now(), baseBy: s.id }), now());
+  registrar(id, v.dados.n, s.id, 'cadastrado' + (v.dados.q !== null ? ' com ' + v.dados.q + ' ' + v.dados.u : ''), b.motivo);
   json(res, 201, { ok: true, id });
 });
 
 rota('PUT', '/api/materiais/:id', 'admin', async (req, res, s, _ip, p) => {
   const r = q('SELECT dados FROM materiais WHERE id=?').get(p.id); if (!r) return erro(res, 404, 'Material não encontrado.');
   const antes = JSON.parse(r.dados); const b = await lerCorpo(req, 4096);
-  const v = validaMaterial({ ...antes, ...b, n: antes.n, cat: b.cat || antes.cat, u: antes.u, area: antes.area }, false); if (v.erro) return erro(res, 400, v.erro);
-  const d = { ...v.dados, n: antes.n, baseTs: antes.baseTs, baseBy: antes.baseBy };
+  const v = validaMaterial({ ...antes, ...b, n: b.n || antes.n, cat: b.cat || antes.cat, u: b.u || antes.u, area: b.area || antes.area }, false); if (v.erro) return erro(res, 400, v.erro);
+  const d = { ...v.dados, baseTs: antes.baseTs, baseBy: antes.baseBy };
+  const lugar = x => x.area === getListas().areaEst ? [x.area, x.est, x.pra].join('|') : [x.area, x.esp].join('|');
+  if (d.n !== antes.n || lugar(d) !== lugar(antes)) {
+    const dup = q('SELECT id,dados FROM materiais WHERE id<>?').all(p.id).some(o => { const x = JSON.parse(o.dados); return x.n === d.n && lugar(x) === lugar(d); });
+    if (dup) return erro(res, 409, 'Já existe outro material com esse nome nesse local.');
+  }
   const a = atual(p.id, antes);
   // q enviado = nova contagem; se igual ao estoque atual (ou não enviado), mantém a base
   if (!('q' in b) || d.q === a) { d.q = antes.q; } else { d.baseTs = now(); d.baseBy = s.id; }
+  const NOMES_C = { n: 'nome', cat: 'categoria', u: 'unidade', area: 'área', est: 'estante', pra: 'prateleira', esp: 'local especial', sit: 'situação', obs: 'observação', min: 'mínimo', porcx: 'unidades por embalagem' };
+  const mud = Object.keys(NOMES_C).filter(k => (antes[k] ?? '') !== (d[k] ?? '')).map(k => `${NOMES_C[k]}: ${antes[k] ?? '—'} → ${d[k] ?? '—'}`);
+  if (d.baseTs !== antes.baseTs) mud.unshift(`contagem: ${a ?? '—'} → ${d.q ?? '—'}`);
   q('UPDATE materiais SET dados=?, atualizado=? WHERE id=?').run(JSON.stringify(d), now(), p.id);
+  if (mud.length) registrar(p.id, d.n, s.id, mud.join('; '), b.motivo);
   json(res, 200, { ok: true });
+});
+
+rota('PUT', '/api/listas', 'admin', async (req, res, s, ip) => {
+  const b = await lerCorpo(req, 64 * 1024); const L0 = getListas(); const N = {};
+  for (const k of Object.keys(CAMPOS_LISTA)) {
+    const arr = Array.isArray(b[k]) ? b[k] : L0[k];
+    if (arr.length > 300) return erro(res, 400, 'Lista grande demais (máximo 300 itens).');
+    const out = [], vistos = new Set();
+    for (const it of arr) { const t = texto(it, 40); if (!t) continue; if (vistos.has(normT(t))) return erro(res, 400, `"${t}" aparece duas vezes na lista de ${CAMPOS_LISTA[k]}.`); vistos.add(normT(t)); out.push(t); }
+    N[k] = out;
+  }
+  for (const k of ['areas', 'categorias', 'unidades']) if (!N[k].length) return erro(res, 400, `A lista de ${CAMPOS_LISTA[k]} não pode ficar vazia.`);
+  // renomear: { campo: [[de, para], ...] } muda também os materiais
+  const ren = b.ren && typeof b.ren === 'object' ? b.ren : {};
+  const MAPA = { areas: 'area', estantes: 'est', prateleiras: 'pra', categorias: 'cat', unidades: 'u', situacoes: 'sit', locais: 'esp' };
+  const troca = {};
+  for (const [k, campo] of Object.entries(MAPA)) {
+    troca[campo] = new Map();
+    for (const par of Array.isArray(ren[k]) ? ren[k].slice(0, 300) : []) { if (!Array.isArray(par)) continue; const de = texto(par[0], 40), para = texto(par[1], 40); if (de && para && de !== para && N[k].includes(para)) troca[campo].set(de, para); }
+  }
+  const novoEst = troca.area.get(L0.areaEst) || L0.areaEst;
+  N.areaEst = N.areas.includes(texto(b.areaEst, 40)) ? texto(b.areaEst, 40) : (N.areas.includes(novoEst) ? novoEst : N.areas[0]);
+  N.semAlerta = (Array.isArray(b.semAlerta) ? b.semAlerta : L0.semAlerta).map(x => troca.area.get(texto(x, 40)) || texto(x, 40)).filter(x => N.areas.includes(x));
+  N.embalagens = N.embalagens.map(x => troca.u.get(x) || x).filter(x => N.unidades.includes(x));
+  const mats = q('SELECT id,dados FROM materiais').all().map(r => ({ id: r.id, d: JSON.parse(r.dados) }));
+  const presos = [];
+  for (const m of mats) {
+    for (const campo of Object.values(MAPA)) { const v = m.d[campo]; if (v && troca[campo].has(v)) m.d[campo] = troca[campo].get(v); }
+    const falta = [['area', 'areas'], ['cat', 'categorias'], ['u', 'unidades'], ['est', 'estantes'], ['pra', 'prateleiras']].filter(([c, k]) => m.d[c] && !N[k].includes(m.d[c]));
+    if (m.d.area === N.areaEst && (!m.d.est || !m.d.pra)) falta.push(['est', 'estantes']);
+    falta.forEach(([c, k]) => presos.push(`${CAMPOS_LISTA[k]} "${m.d[c] || '—'}" (${m.d.n})`));
+  }
+  if (presos.length) return erro(res, 409, 'Não dá para tirar da lista porque tem material usando: ' + [...new Set(presos)].slice(0, 6).join(', ') + (presos.length > 6 ? '…' : '') + '. Mude esses materiais antes.');
+  db.exec('BEGIN');
+  try {
+    const up = q('UPDATE materiais SET dados=?, atualizado=? WHERE id=?');
+    mats.forEach(m => up.run(JSON.stringify(m.d), now(), m.id));
+    const val = JSON.stringify(N);
+    if (q('SELECT 1 FROM config WHERE chave=?').get('listas')) q('UPDATE config SET valor=? WHERE chave=?').run(val, 'listas'); else q('INSERT INTO config VALUES(?,?)').run('listas', val);
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  LISTAS_CACHE = null;
+  const nRen = Object.values(troca).reduce((t, m) => t + m.size, 0);
+  registrar(null, 'Configuração', s.id, 'listas do estoque atualizadas' + (nRen ? ` (${nRen} nome(s) trocado(s))` : ''), b.motivo);
+  auditar('listas', s.usuario, ip);
+  json(res, 200, { ok: true, listas: getListas() });
 });
 
 rota('DELETE', '/api/materiais/:id', 'admin', (req, res, s, ip, p) => {
   const r = q('SELECT dados FROM materiais WHERE id=?').get(p.id); if (!r) return erro(res, 404, 'Material não encontrado.');
   q('DELETE FROM materiais WHERE id=?').run(p.id);
   auditar('material_excluido:' + JSON.parse(r.dados).n, s.usuario, ip);
+  registrar(p.id, JSON.parse(r.dados).n, s.id, 'material excluído', '');
   json(res, 200, { ok: true });
 });
 
