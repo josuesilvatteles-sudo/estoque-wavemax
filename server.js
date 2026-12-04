@@ -77,6 +77,8 @@ CREATE TABLE IF NOT EXISTS edicoes(ts INTEGER NOT NULL, mid TEXT, n TEXT, usuari
 `);
 
 const q = sql => db.prepare(sql);
+// migração: coluna que liga as duas pontas de uma transferência
+if (!db.prepare('PRAGMA table_info(movs)').all().some(c => c.name === 'grupo')) db.exec('ALTER TABLE movs ADD COLUMN grupo TEXT');
 const now = () => Date.now();
 
 // ---------------- senhas ----------------
@@ -357,7 +359,7 @@ rota('POST', '/api/senha', 'consulta', async (req, res, s, ip) => {
 });
 
 rota('GET', '/api/estado', 'consulta', (req, res) => {
-  const movs = q('SELECT id,ts,tipo,mid,n,q,u,de,para,obs,usuario_id AS uid, estornado_por AS ep FROM movs ORDER BY ts DESC LIMIT 3000').all();
+  const movs = q('SELECT id,ts,tipo,mid,n,q,u,de,para,obs,usuario_id AS uid, estornado_por AS ep, grupo AS g FROM movs ORDER BY ts DESC LIMIT 3000').all();
   const nomes = {}; q('SELECT id,nome FROM usuarios').all().forEach(r => { nomes[r.id] = r.nome; });
   const edicoes = q('SELECT ts,mid,n,usuario_id AS uid,mudou,motivo FROM edicoes ORDER BY ts DESC LIMIT 500').all();
   json(res, 200, { materiais: listaMateriais(), config: getConfig(), listas: getListas(), movs, nomes, edicoes });
@@ -390,8 +392,55 @@ rota('DELETE', '/api/movs/:id', 'operador', (req, res, s, _ip, p) => {
   if (!m || m.estornado_por) return erro(res, 404, 'Movimentação não encontrada.');
   const dono = m.usuario_id === s.id && now() - m.ts < 86400000;
   if (s.papel !== 'admin' && !dono) return erro(res, 403, 'Você só pode estornar os seus lançamentos de até 24 horas.');
-  q('UPDATE movs SET estornado_por=?, estornado_ts=? WHERE id=?').run(s.id, now(), m.id);
-  json(res, 200, { ok: true });
+  // transferência: desfaz as duas pontas juntas
+  const todos = m.grupo ? q('SELECT * FROM movs WHERE grupo=? AND estornado_por IS NULL').all(m.grupo) : [m];
+  for (const x of todos) {
+    if (x.tipo !== 'Entrada') continue;
+    const r = q('SELECT dados FROM materiais WHERE id=?').get(x.mid); if (!r) continue;
+    const a = atual(x.mid, JSON.parse(r.dados));
+    if (a !== null && a - x.q < 0) return erro(res, 409, `Não dá para estornar: ${x.n} no destino já tem só ${a} ${x.u}. Lance uma transferência de volta.`);
+  }
+  db.exec('BEGIN');
+  try { const up = q('UPDATE movs SET estornado_por=?, estornado_ts=? WHERE id=?'); const t = now(); todos.forEach(x => up.run(s.id, t, x.id)); db.exec('COMMIT'); }
+  catch (e) { db.exec('ROLLBACK'); throw e; }
+  json(res, 200, { ok: true, n: todos.length });
+});
+
+// transferência entre locais: uma operação, duas pontas (saída na origem, entrada no destino)
+rota('POST', '/api/transferencias', 'operador', async (req, res, s) => {
+  if (!limite('w:' + s.id, 60, 60000)) return erro(res, 429, 'Muitas ações seguidas. Espere um pouco.');
+  const b = await lerCorpo(req, 4096); const L = getListas();
+  const qtd = inteiro(b.q, 1, 1000000); if (qtd === null) return erro(res, 400, 'Digite uma quantidade inteira, 1 ou mais.');
+  const r = typeof b.mid === 'string' ? q('SELECT id,ord,dados FROM materiais WHERE id=?').get(b.mid) : null;
+  if (!r) return erro(res, 404, 'Material não encontrado.');
+  const o = JSON.parse(r.dados); const a = atual(r.id, o);
+  if (a === null) return erro(res, 400, 'Esse material está sem contagem. A administração precisa contar antes.');
+  if (qtd > a) return erro(res, 400, `Transferência maior que o estoque da origem (${a} ${o.u}).`);
+  // destino validado com as listas
+  const v = validaMaterial({ ...o, area: b.area, est: b.est, pra: b.pra, esp: b.esp }, false); if (v.erro) return erro(res, 400, v.erro);
+  const dest = v.dados;
+  const chave = x => x.area === L.areaEst ? [x.area, x.est, x.pra].join('|') : [x.area, x.esp].join('|');
+  const nomeLocal = x => x.area === L.areaEst ? [x.area, x.est, x.pra].filter(Boolean).join(' › ') : [x.area, x.esp].filter(Boolean).join(' › ');
+  if (chave(dest) === chave(o)) return erro(res, 400, 'O destino é o mesmo local da origem.');
+  const obs = texto(b.obs, 120); const t = now(); const g = novoId('t');
+  let destId = null;
+  for (const x of q('SELECT id,dados FROM materiais').all()) { const d = JSON.parse(x.dados); if (x.id !== r.id && d.n === o.n && chave(d) === chave(dest)) { destId = x.id; break; } }
+  db.exec('BEGIN');
+  try {
+    let criado = false;
+    if (!destId) {
+      destId = novoId('m'); criado = true;
+      const ord = (q('SELECT MAX(ord) AS m FROM materiais').get().m || 0) + 1;
+      q('INSERT INTO materiais VALUES(?,?,?,?)').run(destId, ord, JSON.stringify({ n: o.n, cat: o.cat, u: o.u, area: dest.area, est: dest.est, pra: dest.pra, esp: dest.esp, sit: o.sit || '', obs: '', min: o.min ?? null, porcx: o.porcx ?? null, q: 0, baseTs: t - 1, baseBy: s.id }), t);
+    }
+    const de = nomeLocal(o), para = nomeLocal(dest), ob = 'Transferência' + (obs ? ' · ' + obs : '');
+    const ins = q('INSERT INTO movs(id,ts,tipo,mid,n,q,u,de,para,obs,usuario_id,grupo) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)');
+    ins.run(novoId('v'), t, 'Saída', r.id, o.n, qtd, o.u, de, para, ob, s.id, g);
+    ins.run(novoId('v'), t, 'Entrada', destId, o.n, qtd, o.u, de, para, ob, s.id, g);
+    db.exec('COMMIT');
+    if (criado) registrar(destId, o.n, s.id, 'criado no destino por transferência (' + para + ')', obs);
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  json(res, 201, { ok: true, grupo: g, destino: destId });
 });
 
 rota('POST', '/api/materiais', 'admin', async (req, res, s) => {

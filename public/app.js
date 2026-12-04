@@ -46,7 +46,7 @@ document.querySelectorAll('.sl').forEach(g => {
     l.style.animationDelay = (-(i * 0.37) % 2.6).toFixed(2) + 's'; g.appendChild(l);
   }
 });
-function rosto(preocupado) { document.querySelectorAll('.mouth').forEach(m => m.setAttribute('d', preocupado ? 'M53 114q6 -5 12 0' : 'M53 112q6 6 12 2')); document.querySelectorAll('.sweat').forEach(s => s.setAttribute('opacity', preocupado ? '.95' : '0')); }
+function rosto(preocupado) { document.querySelectorAll('.mouth').forEach(m => m.setAttribute('d', preocupado ? m.dataset.pre : m.dataset.ok)); document.querySelectorAll('.sweat').forEach(s => s.setAttribute('opacity', preocupado ? '.95' : '0')); }
 let ultFala = '';
 function fala(t) { if (t === ultFala) return; ultFala = t; const b = $('bubble'); b.textContent = t; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
 function contar(el, alvo) { const de = +el.textContent || 0; if (de === alvo) return; const t0 = performance.now(); const p = t => { const k = Math.min(1, (t - t0) / 800); el.textContent = Math.round(de + (alvo - de) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(p); }; requestAnimationFrame(p); }
@@ -101,8 +101,11 @@ async function entrou(u) {
   $('meNm').textContent = u.nome; $('meNm2').textContent = u.nome; $('meUsr').textContent = '@' + u.usuario + ' · ' + PAPEL[u.papel];
   $('meAv').textContent = (u.nome[0] || '?').toUpperCase(); $('meRole').textContent = PAPEL[u.papel];
   $('admin').hidden = $('navAdm').hidden = u.papel !== 'admin';
+  $('movimentar').hidden = $('navMov').hidden = $('tileMov').hidden = !['admin', 'operador'].includes(u.papel);
+  $('tileAdm').hidden = u.papel !== 'admin';
   $('grid').innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
   await carregar(true);
+  ir(location.hash);
   clearInterval(poll); poll = setInterval(() => { if (!document.hidden) carregar(false); }, 20000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ME) carregar(false); });
@@ -154,7 +157,6 @@ const quem = id => id === ME?.id ? 'Você' : (NOMES[id] || 'Usuário removido');
 
 // ---------- busca ----------
 const SPARK = '<svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0l2.6 9.4L24 12l-9.4 2.6L12 24l-2.6-9.4L0 12l9.4-2.6z" fill="#e07b00"/></svg>';
-['ONU V5', 'Parafuso', 'Estante 4', 'Caixa de emenda', 'A verificar'].forEach(h => { const b = document.createElement('button'); b.textContent = h; b.onclick = () => { $('q').value = h; busca(true); }; $('hints').appendChild(b); });
 function bate(it, q) { if (!q) return true; const hay = norm([it.n, it.cat, local(it), it.sit, it.obs, it.u, it.esp].join(' ')); return norm(q).split(/\s+/).filter(Boolean).every(w => hay.includes(w)); }
 function filtrados() {
   const q = $('q').value.trim();
@@ -186,7 +188,7 @@ function busca(brilho) {
 }
 function setF(f) { F = f; document.querySelectorAll('.chip[data-f]').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.f === f))); busca(); }
 document.querySelectorAll('.chip[data-f]').forEach(c => c.onclick = () => setF(c.dataset.f));
-document.querySelectorAll('[data-kf]').forEach(k => k.onclick = () => { if (k.dataset.kf === 'hoje') { $('hPer').value = 'hoje'; historico(); $('historico').scrollIntoView(); return; } setF(k.dataset.kf); });
+document.querySelectorAll('[data-kf]').forEach(k => k.onclick = () => { if (k.dataset.kf === 'hoje') { $('hPer').value = 'hoje'; historico(); irPara('historico'); return; } $('q').value = ''; SHELF = null; $('shelfTag').hidden = true; setF(k.dataset.kf); irPara('buscar'); });
 $('cat').onchange = e => { CAT = e.target.value; busca(); };
 let tm; $('q').addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => busca(true), 160); });
 $('qx').onclick = () => { $('q').value = ''; busca(); $('q').focus(); };
@@ -210,8 +212,8 @@ function mapa() {
   const o = {}; MAT.filter(i => i.area !== AREA).forEach(i => { const k = local(i); o[k] = (o[k] || 0) + 1; });
   $('outros').innerHTML = Object.entries(o).map(([k, n]) => `<button class="pr" data-o="${esc(k)}"><span><strong>${esc(k)}</strong><br><span class="small">${n} materiais</span></span><b>${n}</b></button>`).join('');
 }
-$('map').addEventListener('click', e => { const b = e.target.closest('.pr'); if (!b) return; SHELF = [b.dataset.e, b.dataset.p]; $('q').value = ''; $('shelfTxt').textContent = b.dataset.e + ' › ' + b.dataset.p; $('shelfTag').hidden = false; setF('all'); busca(true); $('buscar').scrollIntoView(); if (!filtrados().length) fala('Essa prateleira está vazia no cadastro.'); });
-$('outros').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return; SHELF = null; $('shelfTag').hidden = true; setF(!b.dataset.o.startsWith(AREA) ? 'bar' : 'all'); $('buscar').scrollIntoView(); });
+$('map').addEventListener('click', e => { const b = e.target.closest('.pr'); if (!b) return; SHELF = [b.dataset.e, b.dataset.p]; $('q').value = ''; $('shelfTxt').textContent = b.dataset.e + ' › ' + b.dataset.p; $('shelfTag').hidden = false; setF('all'); busca(true); irPara('buscar'); if (!filtrados().length) fala('Essa prateleira está vazia no cadastro.'); });
+$('outros').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return; SHELF = null; $('shelfTag').hidden = true; setF(!b.dataset.o.startsWith(AREA) ? 'bar' : 'all'); irPara('buscar'); });
 
 // ---------- repor ----------
 function textoMsg() {
@@ -222,7 +224,7 @@ function textoMsg() {
 function tel() { const t = String(CFG.tel || '').replace(/\D/g, ''); return t.length >= 10 && t.length <= 11 ? '55' + t : t; }
 function repor() {
   const r = repList(); $('minTxt').textContent = minPadrao(); $('gNomeTxt').textContent = CFG.gerente || 'o gerente';
-  $('rl').innerHTML = r.length ? r.map((it, k) => `<div class="ri" data-k="${k}"><b>${esc(it.n)}</b><span class="tag t-bad">${esc(status(it).t)}</span><small>tem ${fmt(it.atual)} ${esc(it.u || '')} · mínimo ${fmt(minimo(it))} · ${esc(local(it))}</small></div>`).join('') : '<div class="empty">Nada para repor. Zaiko-kun aprova!</div>';
+  $('rl').innerHTML = r.length ? r.map((it, k) => `<div class="ri" data-k="${k}"><b>${esc(it.n)}</b><span class="tag t-bad">${esc(status(it).t)}</span><small>tem ${fmt(it.atual)} ${esc(it.u || '')} · mínimo ${fmt(minimo(it))} · ${esc(local(it))}</small></div>`).join('') : '<div class="empty">Nada para repor. Komoi aprova!</div>';
   $('rl').querySelectorAll('.ri').forEach(x => { x.style.animationDelay = (+x.dataset.k * 40) + 'ms'; });
   $('msg').textContent = r.length ? textoMsg() : 'Nenhum item em falta no momento.';
   const n = tel(); $('wa').href = n.length >= 12 && n.length <= 13 && r.length ? 'https://wa.me/' + n + '?text=' + encodeURIComponent(textoMsg()) : '#';
@@ -233,26 +235,27 @@ $('cpMsg').onclick = async () => { if (!repList().length) return toast('Nada par
 
 // ---------- histórico ----------
 function periodo() { const v = $('hPer').value, d = new Date(); d.setHours(0, 0, 0, 0); if (v === '7') d.setDate(d.getDate() - 6); else if (v === 'mes') d.setDate(1); else if (v === 'ano') d.setMonth(0, 1); else if (v === 'tudo') return 0; return d.getTime(); }
-function histLista() { const p = periodo(), t = $('hTipo').value, pe = $('hPes').value, b = norm($('hBusca').value.trim()); return MOVS.filter(m => m.ts >= p && (!t || m.tipo === t) && (!pe || String(m.uid) === pe) && (!b || norm(m.n).includes(b))); }
+const tipoDe = m => m.g ? 'Transferência' : m.tipo;
+function histLista() { const p = periodo(), t = $('hTipo').value, pe = $('hPes').value, b = norm($('hBusca').value.trim()); return MOVS.filter(m => !(m.g && m.tipo === 'Entrada') && m.ts >= p && (!t || tipoDe(m) === t) && (!pe || String(m.uid) === pe) && (!b || norm(m.n).includes(b))); }
 const podeEstornar = m => !m.ep && ME && (ME.papel === 'admin' || (ME.papel === 'operador' && m.uid === ME.id && Date.now() - m.ts < 86400000));
 function historico() {
   const L = histLista(); const ids = [...new Set(MOVS.map(m => m.uid))];
   const sel = $('hPes'), cv = sel.value; sel.innerHTML = '<option value="">Todas as pessoas</option>' + ids.map(i => `<option value="${esc(i)}">${esc(quem(i))}</option>`).join(''); sel.value = ids.map(String).includes(cv) ? cv : '';
   const vale = L.filter(m => !m.ep);
-  $('hSum').innerHTML = `<div><span>Movimentações</span><b>${vale.length}</b></div><div><span>Entradas</span><b class="g">${vale.filter(m => m.tipo === 'Entrada').length}</b></div><div><span>Saídas</span><b class="rd">${vale.filter(m => m.tipo === 'Saída').length}</b></div><div><span>Materiais diferentes</span><b>${new Set(vale.map(m => m.mid)).size}</b></div>`;
+  $('hSum').innerHTML = `<div><span>Movimentações</span><b>${vale.length}</b></div><div><span>Entradas</span><b class="g">${vale.filter(m => !m.g && m.tipo === 'Entrada').length}</b></div><div><span>Saídas</span><b class="rd">${vale.filter(m => !m.g && m.tipo === 'Saída').length}</b></div><div><span>Materiais diferentes</span><b>${new Set(vale.map(m => m.mid)).size}</b></div>`;
   $('hTbl').innerHTML = '<thead><tr><th>Data</th><th>Tipo</th><th>Material</th><th class="n">Qtd</th><th>De / para</th><th>Quem</th><th></th></tr></thead><tbody>' +
-    (L.length ? L.slice(0, 400).map(m => `<tr class="${m.ep ? 'x' : ''}"><td data-l="Data">${dStr(m.ts)} ${hStr(m.ts)}</td><td data-l="Tipo"><span class="tag ${m.tipo === 'Entrada' ? 't-ok' : 't-bad'}">${esc(m.tipo)}</span></td><td data-l="Material">${esc(m.n)}${m.obs ? `<br><span class="small">${esc(m.obs)}</span>` : ''}</td><td class="n" data-l="Qtd">${m.tipo === 'Entrada' ? '+' : '−'}${fmt(m.q)} ${esc(m.u)}</td><td data-l="De / para">${esc(m.tipo === 'Entrada' ? 'de ' + m.de : 'para ' + m.para)}</td><td data-l="Quem">${esc(quem(m.uid))}${m.ep ? `<br><span class="small">estornado por ${esc(quem(m.ep))}</span>` : ''}</td><td>${podeEstornar(m) ? `<button class="btn gh sm" data-est="${esc(m.id)}">Estornar</button>` : ''}</td></tr>`).join('') : '<tr><td colspan="7" class="small">Nenhuma movimentação neste filtro.</td></tr>') + '</tbody>';
+    (L.length ? L.slice(0, 400).map(m => `<tr class="${m.ep ? 'x' : ''}"><td data-l="Data">${dStr(m.ts)} ${hStr(m.ts)}</td><td data-l="Tipo"><span class="tag ${m.g ? 't-warn' : m.tipo === 'Entrada' ? 't-ok' : 't-bad'}">${esc(tipoDe(m))}</span></td><td data-l="Material">${esc(m.n)}${m.obs ? `<br><span class="small">${esc(m.obs)}</span>` : ''}</td><td class="n" data-l="Qtd">${m.g ? '' : m.tipo === 'Entrada' ? '+' : '−'}${fmt(m.q)} ${esc(m.u)}</td><td data-l="De / para">${esc(m.g ? m.de + ' → ' + m.para : m.tipo === 'Entrada' ? 'de ' + m.de : 'para ' + m.para)}</td><td data-l="Quem">${esc(quem(m.uid))}${m.ep ? `<br><span class="small">estornado por ${esc(quem(m.ep))}</span>` : ''}</td><td>${podeEstornar(m) ? `<button class="btn gh sm" data-est="${esc(m.id)}">Estornar</button>` : ''}</td></tr>`).join('') : '<tr><td colspan="7" class="small">Nenhuma movimentação neste filtro.</td></tr>') + '</tbody>';
 }
 ['hPer', 'hTipo', 'hPes'].forEach(i => $(i).onchange = historico); let ht; $('hBusca').oninput = () => { clearTimeout(ht); ht = setTimeout(historico, 200); };
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-est]'); if (!b) return;
   if (b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = 'Confirmar?'; setTimeout(() => { b.dataset.c = ''; b.textContent = 'Estornar'; }, 3000); return; }
-  ocupado(b, true); try { await api('DELETE', '/api/movs/' + encodeURIComponent(b.dataset.est)); toast('Movimentação estornada.'); await carregar(false); } catch (x) { toast(x.erro, true); ocupado(b, false); }
+  ocupado(b, true); try { const r = await api('DELETE', '/api/movs/' + encodeURIComponent(b.dataset.est)); toast(r.n > 1 ? 'Transferência estornada (origem e destino).' : 'Movimentação estornada.'); await carregar(false); } catch (x) { toast(x.erro, true); ocupado(b, false); }
 });
 const celula = v => String(v ?? '').replace(/[\t\r\n]+/g, ' ').replace(/^[=+\-@]/, "'$&");
 $('cpHist').onclick = async () => {
   const L = histLista().filter(m => !m.ep).reverse(); if (!L.length) return toast('Nada para copiar neste filtro.', true);
-  const tsv = L.map(m => [dStr(m.ts), m.tipo, m.n, m.q, m.u, m.de, m.para, NOMES[m.uid] || '', m.obs || (m.tipo === 'Entrada' ? 'CHEGOU MAIS' : 'SAIU MATERIAL')].map(celula).join('\t')).join('\r\n');
+  const tsv = L.map(m => [dStr(m.ts), tipoDe(m), m.n, m.q, m.u, m.de, m.para, NOMES[m.uid] || '', m.obs || (m.tipo === 'Entrada' ? 'CHEGOU MAIS' : 'SAIU MATERIAL')].map(celula).join('\t')).join('\r\n');
   toast(await copiar(tsv) ? 'Copiado: ' + L.length + ' linha(s). Excel › aba Importar › A7 › Ctrl+V › IMPORTAR LANÇAMENTOS' : 'Não consegui copiar neste navegador.', false);
 };
 
@@ -276,10 +279,10 @@ function ficha(id, manter) {
     it.esp ? ['Local especial', it.esp] : null, it.sit ? ['Situação do material', it.sit] : null, num(it.baseTs) ? ['Última contagem', dStr(it.baseTs) + (it.baseBy ? ' · ' + quem(it.baseBy) : ''), 1] : null, it.obs ? ['Observação', it.obs, 1] : null].filter(Boolean);
   $('fDl').innerHTML = L.map(r => `<div class="${r[2] ? 'w' : ''}"><dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd></div>`).join('');
   $('fMov').hidden = !ME || ME.papel === 'consulta'; $('fEdit').hidden = !ME || ME.papel !== 'admin';
-  if (!manter) { ['mQ', 'mP', 'mO'].forEach(k => { $(k).value = ''; }); $('mErr').textContent = ''; $('edErr').textContent = '';
+  if (!manter) { ['mQ', 'mP', 'mO', 'tQ', 'tO', 'tEsp'].forEach(k => { $(k).value = ''; }); $('mErr').textContent = ''; $('tErr').textContent = ''; $('fTr').open = false; $('tArea').value = it.area || AREAS[0]; $('tEst').value = ''; $('tPra').value = ''; trfCampos(); $('edErr').textContent = '';
     if (ME && ME.papel === 'admin') { const f = $('fEd'); f.n.value = it.n || ''; f.cat.value = it.cat || ''; f.u.value = it.u || ''; f.area.value = it.area || ''; f.porcx.value = num(it.porcx) ?? ''; f.motivo.value = ''; f.q.value = a ?? ''; f.min.value = num(it.min) ?? ''; f.est.value = it.est || ''; f.pra.value = it.pra || ''; f.sit.value = it.sit || ''; f.esp.value = it.esp || ''; f.obs.value = it.obs || ''; $('edDel').dataset.c = ''; $('edDel').textContent = 'Excluir material'; } }
   const H = MOVS.filter(m => m.mid === id).slice(0, 30);
-  $('fHist').innerHTML = H.length ? H.map(m => `<div class="hi"><span><span class="tag ${m.tipo === 'Entrada' ? 't-ok' : 't-bad'}">${esc(m.tipo)}</span> ${esc(m.tipo === 'Entrada' ? 'de ' + m.de : 'para ' + m.para)}${m.ep ? ' · estornado' : ''}</span><b>${m.tipo === 'Entrada' ? '+' : '−'}${fmt(m.q)}</b><small>${dStr(m.ts)} ${hStr(m.ts)} · ${esc(quem(m.uid))}${m.obs ? ' · ' + esc(m.obs) : ''}</small></div>`).join('') : '<p class="small">Nenhuma movimentação registrada ainda.</p>';
+  $('fHist').innerHTML = H.length ? H.map(m => `<div class="hi"><span><span class="tag ${m.g ? 't-warn' : m.tipo === 'Entrada' ? 't-ok' : 't-bad'}">${esc(m.g ? 'Transferência' : m.tipo)}</span> ${esc(m.g ? m.de + ' → ' + m.para : m.tipo === 'Entrada' ? 'de ' + m.de : 'para ' + m.para)}${m.ep ? ' · estornado' : ''}</span><b>${m.tipo === 'Entrada' ? '+' : '−'}${fmt(m.q)}</b><small>${dStr(m.ts)} ${hStr(m.ts)} · ${esc(quem(m.uid))}${m.obs ? ' · ' + esc(m.obs) : ''}</small></div>`).join('') : '<p class="small">Nenhuma movimentação registrada ainda.</p>';
   if (!$('ficha').open) $('ficha').showModal();
 }
 $('fX').onclick = () => $('ficha').close();
@@ -360,13 +363,41 @@ $('fCfg').addEventListener('submit', async e => {
 });
 
 function tudo(primeira) {
-  busca(primeira); kpis(); mapa(); repor(); historico(); relatorios(); usuarios(); preencherCfg(); listasEditor();
+  busca(primeira); kpis(); mapa(); repor(); historico(); relatorios(); movUI(); inicioUI(); usuarios(); preencherCfg(); listasEditor();
   const cats = [...new Set(MAT.map(i => i.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt'));
   const cs = $('cat'), cv = cs.value; cs.innerHTML = '<option value="">Todas as categorias</option>' + cats.map(c => `<option>${esc(c)}</option>`).join(''); cs.value = cats.includes(cv) ? cv : ''; CAT = cs.value;
   if ($('ficha').open && cur && !$('ficha').contains(document.activeElement)) ficha(cur, true);
 }
-const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }), { rootMargin: '-40% 0px -55% 0px' });
-['buscar', 'mapa', 'repor', 'historico', 'admin'].forEach(i => io.observe($(i)));
+// ---------- navegação: cada área é uma tela ----------
+function ir(h) {
+  let id = String(h || '').replace(/^#/, '') || 'inicio'; let sec = $(id);
+  if (!sec || !sec.classList.contains('s') || sec.hidden) { id = 'inicio'; sec = $('inicio'); }
+  document.querySelectorAll('main .s').forEach(x => x.classList.toggle('ativa', x === sec));
+  let tit = 'Início'; document.querySelectorAll('#nav a').forEach(a => { const on = a.getAttribute('href') === '#' + id; a.classList.toggle('on', on); if (on) tit = a.querySelector('span').textContent; });
+  $('pgT').textContent = tit; document.title = tit + ' · Estoque Wavemax H7';
+  menuLado(false); window.scrollTo(0, 0);
+  if (id === 'buscar') setTimeout(() => $('q').focus({ preventScroll: true }), 50);
+}
+function irPara(id) { if (location.hash === '#' + id) ir('#' + id); else location.hash = id; }
+window.addEventListener('hashchange', () => ir(location.hash));
+function menuLado(abrir) { $('side').classList.toggle('open', abrir); $('scrim').hidden = !abrir; $('hamb').setAttribute('aria-expanded', String(abrir)); }
+$('hamb').onclick = () => menuLado(!$('side').classList.contains('open')); $('scrim').onclick = () => menuLado(false);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') menuLado(false); });
+// tela inicial
+$('qHome').addEventListener('keydown', e => { if (e.key === 'Enter') { $('q').value = $('qHome').value; $('qHome').value = ''; setF('all'); busca(true); irPara('buscar'); } });
+const FRASES = ['Oi! Eu sou a Komoi, cuido do estoque!', 'Confere o que está para repor 👀', 'Lançou? Fica tudo no histórico!', 'Precisa achar algo? É só digitar.', 'Tudo contado, tudo guardado ✦'];
+let fi = 0;
+$('mslot').onclick = () => { const m = $('mslot').querySelector('.mascot'); if (m) { m.classList.remove('pula'); void m.getBoundingClientRect(); m.classList.add('pula'); } fala(FRASES[fi++ % FRASES.length]); };
+function inicioUI() {
+  const d = new Date(), h = d.getHours(), nome = ME ? String(ME.nome || '').split(' ')[0] : '';
+  $('hOla').textContent = (h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite') + (nome ? ', ' + nome : '') + '!';
+  const dt = d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); $('hDt').textContent = dt.charAt(0).toUpperCase() + dt.slice(1);
+  const R = MAT.filter(i => status(i).k === 'rep').sort((a, b) => (a.atual - minimo(a)) - (b.atual - minimo(b))).slice(0, 6);
+  $('hRep').innerHTML = R.length ? R.map(i => `<button class="hi lk" data-fi="${esc(i.id)}"><span><span class="tag t-bad">Repor</span> ${esc(i.n)}</span><b>${fmt(i.atual)} ${esc(i.u)}</b><small>${esc(local(i))} · mínimo ${fmt(minimo(i))}</small></button>`).join('') : '<p class="small">Nada para repor. Tudo em ordem! ✦</p>';
+  const U = MOVS.filter(m => !(m.g && m.tipo === 'Entrada')).slice(0, 6);
+  $('hUlt').innerHTML = U.length ? U.map(m => `<div class="hi${m.ep ? ' x' : ''}"><span><span class="tag ${m.g ? 't-warn' : m.tipo === 'Entrada' ? 't-ok' : 't-bad'}">${esc(tipoDe(m))}</span> ${esc(m.n)}</span><b>${m.g ? '' : m.tipo === 'Entrada' ? '+' : '−'}${fmt(m.q)} ${esc(m.u)}</b><small>${dStr(m.ts)} ${hStr(m.ts)} · ${esc(quem(m.uid))}</small></div>`).join('') : '<p class="small">Nenhum lançamento ainda.</p>';
+}
+$('hRep').addEventListener('click', e => { const b = e.target.closest('[data-fi]'); if (b) ficha(b.dataset.fi); });
 
 // ---------- início ----------
 (async () => {
@@ -543,13 +574,13 @@ function tabela(id, cab, linhas, vazio) {
 }
 function relatorios() {
   const [ini, fim] = rPeriodo(); const M = MOVS.filter(m => !m.ep && m.ts >= ini && m.ts < fim);
-  const ent = M.filter(m => m.tipo === 'Entrada'), sai = M.filter(m => m.tipo === 'Saída');
-  $('rSum').innerHTML = `<div><span>Materiais</span><b>${MAT.length}</b></div><div><span>Abaixo do mínimo</span><b class="rd">${MAT.filter(i => status(i).k === 'rep').length}</b></div><div><span>Entradas no período</span><b class="g">${ent.length}</b></div><div><span>Saídas no período</span><b class="rd">${sai.length}</b></div>`;
+  const ent = M.filter(m => !m.g && m.tipo === 'Entrada'), sai = M.filter(m => !m.g && m.tipo === 'Saída'), trf = M.filter(m => m.g && m.tipo === 'Saída');
+  $('rSum').innerHTML = `<div><span>Materiais</span><b>${MAT.length}</b></div><div><span>Abaixo do mínimo</span><b class="rd">${MAT.filter(i => status(i).k === 'rep').length}</b></div><div><span>Entradas no período</span><b class="g">${ent.length}</b></div><div><span>Saídas no período</span><b class="rd">${sai.length}</b></div><div><span>Transferências</span><b>${trf.length}</b></div>`;
   tabela('rRep', ['Material', 'Local', 'Agora', 'Mínimo', 'Repor'], MAT.filter(i => status(i).k === 'rep').sort((a, b) => (a.atual - minimo(a)) - (b.atual - minimo(b))).map(i => [i.n, local(i), fmt(i.atual) + ' ' + i.u, fmt(minimo(i)), (minimo(i) - i.atual > 0 ? fmt(minimo(i) - i.atual) : 'no limite')]), 'Nada abaixo do mínimo.');
   const ag = {}; sai.forEach(m => { const k = m.mid; ag[k] = ag[k] || { n: m.n, u: m.u, q: 0, v: 0 }; ag[k].q += m.q; ag[k].v++; });
   tabela('rSai', ['Material', 'Quantidade', 'Vezes'], Object.values(ag).sort((a, b) => b.q - a.q).slice(0, 30).map(x => [x.n, fmt(x.q) + ' ' + x.u, x.v]), 'Nenhuma saída no período.');
-  const pe = {}; M.forEach(m => { const k = quem(m.uid); pe[k] = pe[k] || [0, 0]; pe[k][m.tipo === 'Entrada' ? 0 : 1]++; });
-  tabela('rPes', ['Pessoa', 'Entradas', 'Saídas'], Object.entries(pe).sort((a, b) => (b[1][0] + b[1][1]) - (a[1][0] + a[1][1])).map(([k, v]) => [k, v[0], v[1]]), 'Ninguém lançou no período.');
+  const pe = {}; M.filter(m => !(m.g && m.tipo === 'Entrada')).forEach(m => { const k = quem(m.uid); pe[k] = pe[k] || [0, 0, 0]; pe[k][m.g ? 2 : m.tipo === 'Entrada' ? 0 : 1]++; });
+  tabela('rPes', ['Pessoa', 'Entradas', 'Saídas', 'Transferências'], Object.entries(pe).sort((a, b) => (b[1][0] + b[1][1] + b[1][2]) - (a[1][0] + a[1][1] + a[1][2])).map(([k, v]) => [k, v[0], v[1], v[2]]), 'Ninguém lançou no período.');
   const ca = {}; MAT.forEach(i => { const k = i.cat || 'Sem categoria'; ca[k] = ca[k] || [0, 0, 0]; ca[k][0]++; if (status(i).k === 'rep') ca[k][1]++; if (num(i.atual) === null) ca[k][2]++; });
   tabela('rCat', ['Categoria', 'Materiais', 'Para repor', 'Sem contagem'], Object.entries(ca).sort((a, b) => a[0].localeCompare(b[0], 'pt')).map(([k, v]) => [k, ...v]), 'Nenhum material.');
   const lim = Date.now() - 30 * 86400000;
@@ -559,4 +590,83 @@ function relatorios() {
 $('rPer').onchange = relatorios;
 document.querySelectorAll('[data-cp]').forEach(b => b.onclick = async () => { const t = $(b.dataset.cp).dataset.tsv || ''; toast(t.includes('\n') && await copiar(t) ? 'Copiado. Cole no Excel com Ctrl+V.' : 'Nada para copiar.', !t.includes('\n')); });
 $('rPrint').onclick = () => { document.body.classList.add('imprimindo'); window.print(); setTimeout(() => document.body.classList.remove('imprimindo'), 500); };
+
+// ---------- transferência entre locais ----------
+function trfCampos() { const est = $('tArea').value === AREA; document.querySelectorAll('#fTr .tEst').forEach(x => x.hidden = !est); document.querySelectorAll('#fTr .tEsp').forEach(x => x.hidden = est); }
+$('tArea').onchange = trfCampos;
+$('tOk').onclick = async () => {
+  const it = MAT.find(m => m.id === cur); if (!it) return; const b = $('tOk');
+  const v = Number($('tQ').value), d = { mid: it.id, q: v, area: $('tArea').value, est: $('tEst').value, pra: $('tPra').value, esp: $('tEsp').value.trim(), obs: $('tO').value.trim() };
+  if (!Number.isInteger(v) || v <= 0) { $('tErr').textContent = 'Digite uma quantidade inteira, 1 ou mais.'; $('tQ').focus(); return; }
+  if (num(it.atual) === null) { $('tErr').textContent = 'Esse material está sem contagem. A administração precisa contar antes.'; return; }
+  if (v > it.atual) { $('tErr').textContent = 'Transferência maior que o estoque da origem (' + fmt(it.atual) + ' ' + it.u + ').'; return; }
+  if (d.area === AREA && (!d.est || !d.pra)) { $('tErr').textContent = `Na ${AREA}, escolha estante e prateleira.`; return; }
+  const destino = d.area === AREA ? [d.area, d.est, d.pra].join(' › ') : [d.area, d.esp].filter(Boolean).join(' › ');
+  if (destino === local(it)) { $('tErr').textContent = 'O destino é o mesmo local da origem.'; return; }
+  if (b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = `Confirmar: ${v} ${it.u} para ${destino}?`; setTimeout(() => { b.dataset.c = ''; b.textContent = 'Transferir'; }, 4000); return; }
+  b.dataset.c = ''; ocupado(b, true);
+  try { await api('POST', '/api/transferencias', d); $('ficha').close(); await carregar(false); toast(`Transferido: ${v} ${it.u} de ${local(it)} para ${destino}.`); }
+  catch (x) { $('tErr').textContent = x.erro; } finally { ocupado(b, false); b.textContent = 'Transferir'; }
+};
+
+// ---------- aba Movimentar ----------
+let MV_TIPO = 'Entrada', MV_ID = null;
+function movUI() {
+  if ($('movimentar').hidden) return;
+  if (MV_ID && !MAT.find(m => m.id === MV_ID)) MV_ID = null;
+  mvEscolhido();
+  const lug = [...new Set(MOVS.filter(m => !m.g).map(m => m.tipo === 'Entrada' ? m.de : m.para).filter(Boolean))].slice(0, 40);
+  $('dlLugares').innerHTML = opts(lug);
+  const U = MOVS.filter(m => !(m.g && m.tipo === 'Entrada')).slice(0, 12);
+  $('mvUlt').innerHTML = U.length ? U.map(m => `<div class="hi${m.ep ? ' x' : ''}"><span><span class="tag ${m.g ? 't-warn' : m.tipo === 'Entrada' ? 't-ok' : 't-bad'}">${esc(tipoDe(m))}</span> ${esc(m.n)}</span><b>${m.g ? '' : m.tipo === 'Entrada' ? '+' : '−'}${fmt(m.q)} ${esc(m.u)}</b><small>${dStr(m.ts)} ${hStr(m.ts)} · ${esc(quem(m.uid))} · ${esc(m.g ? m.de + ' → ' + m.para : m.tipo === 'Entrada' ? 'de ' + m.de : 'para ' + m.para)}${m.ep ? ' · estornado' : ''}</small></div>`).join('') : '<p class="small">Nenhum lançamento ainda.</p>';
+}
+function mvTipo(t) {
+  MV_TIPO = t; document.querySelectorAll('#movimentar .tp').forEach(b => b.classList.toggle('on', b.dataset.tp === t));
+  const tr = t === 'Transferência';
+  document.querySelectorAll('#movimentar .mvT').forEach(x => x.hidden = !tr); $('movimentar').querySelector('.mvLugar').hidden = tr;
+  if (tr) mvDestCampos();
+  $('mvLugarTxt').textContent = t === 'Entrada' ? 'De onde veio' : 'Para onde foi / quem pegou';
+  $('mvOk').textContent = t === 'Entrada' ? 'Lançar entrada' : t === 'Saída' ? 'Lançar saída' : 'Transferir';
+  $('mvOk').dataset.c = ''; $('mvErr').textContent = '';
+}
+function mvDestCampos() { const est = $('mvArea').value === AREA; document.querySelectorAll('#movimentar .mvEst').forEach(x => x.hidden = !est); document.querySelectorAll('#movimentar .mvEsp').forEach(x => x.hidden = est); }
+document.querySelectorAll('#movimentar .tp').forEach(b => b.onclick = () => mvTipo(b.dataset.tp));
+$('mvArea').onchange = mvDestCampos;
+function mvSugerir() {
+  const t = $('mvBusca').value.trim(); if (!t) { $('mvSug').innerHTML = ''; return; }
+  const L = MAT.filter(it => bate(it, t)).slice(0, 8);
+  $('mvSug').innerHTML = L.length ? L.map(it => `<button type="button" data-mv="${esc(it.id)}"><b>${esc(it.n)}</b><span>${esc(local(it))}</span><em>${it.atual === null ? 'sem contagem' : fmt(it.atual) + ' ' + esc(it.u)}</em></button>`).join('') : '<p class="small">Nenhum material com esse nome. Para um material novo, a administração cadastra primeiro.</p>';
+}
+$('mvBusca').oninput = () => { MV_ID = null; mvEscolhido(); mvSugerir(); };
+$('mvSug').addEventListener('click', e => { const b = e.target.closest('[data-mv]'); if (!b) return; MV_ID = b.dataset.mv; const it = MAT.find(m => m.id === MV_ID); $('mvBusca').value = it ? it.n : ''; $('mvSug').innerHTML = ''; mvEscolhido(); $('mvQ').focus(); });
+function mvEscolhido() {
+  const it = MAT.find(m => m.id === MV_ID);
+  $('mvEsc').hidden = !it;
+  if (it) $('mvEsc').innerHTML = `<b>${esc(it.n)}</b><span>${esc(local(it))}</span><span>Agora: <strong>${it.atual === null ? 'sem contagem' : fmt(it.atual) + ' ' + esc(it.u)}</strong></span>`;
+}
+function mvLimpar() { MV_ID = null; ['mvBusca', 'mvQ', 'mvLugar', 'mvObs', 'mvEsp'].forEach(k => $(k).value = ''); $('mvEst').value = ''; $('mvPra').value = ''; $('mvSug').innerHTML = ''; $('mvErr').textContent = ''; $('mvOk').dataset.c = ''; mvTipo(MV_TIPO); mvEscolhido(); }
+$('mvLimpa').onclick = mvLimpar;
+$('mvOk').onclick = async () => {
+  const b = $('mvOk'), it = MAT.find(m => m.id === MV_ID), v = Number($('mvQ').value), err = t => { $('mvErr').textContent = t; };
+  if (!it) { err('Escolha o equipamento na lista: digite o nome e clique nele.'); $('mvBusca').focus(); return; }
+  if (!Number.isInteger(v) || v <= 0) { err('Digite uma quantidade inteira, 1 ou mais.'); $('mvQ').focus(); return; }
+  if (MV_TIPO !== 'Entrada') { if (num(it.atual) === null) return err('Esse material está sem contagem. A administração precisa contar antes.'); if (v > it.atual) return err(`Maior que o estoque (${fmt(it.atual)} ${it.u}).`); }
+  const lugar = $('mvLugar').value.trim(), obs = $('mvObs').value.trim();
+  let corpo, url, resumo;
+  if (MV_TIPO === 'Transferência') {
+    const d = { mid: it.id, q: v, area: $('mvArea').value, est: $('mvEst').value, pra: $('mvPra').value, esp: $('mvEsp').value.trim(), obs };
+    if (d.area === AREA && (!d.est || !d.pra)) return err(`Na ${AREA}, escolha estante e prateleira.`);
+    const destino = d.area === AREA ? [d.area, d.est, d.pra].join(' › ') : [d.area, d.esp].filter(Boolean).join(' › ');
+    if (destino === local(it)) return err('O destino é o mesmo local da origem.');
+    corpo = d; url = '/api/transferencias'; resumo = `${v} ${it.u} de ${local(it)} para ${destino}`;
+  } else {
+    if (MV_TIPO === 'Saída' && !lugar) { $('mvLugar').focus(); return err('Diga para onde foi ou quem pegou.'); }
+    corpo = { mid: it.id, tipo: MV_TIPO, q: v, lugar, obs }; url = '/api/movs'; resumo = `${MV_TIPO === 'Entrada' ? '+' : '−'}${v} ${it.u} · ${it.n}`;
+  }
+  if (b.dataset.c !== '1') { b.dataset.c = '1'; const t0 = b.textContent; b.textContent = 'Confirmar: ' + resumo + '?'; setTimeout(() => { if (b.dataset.c === '1') { b.dataset.c = ''; mvTipo(MV_TIPO); } }, 5000); return; }
+  b.dataset.c = ''; ocupado(b, true);
+  try { await api('POST', url, corpo); toast((MV_TIPO === 'Transferência' ? 'Transferido: ' : 'Lançado: ') + resumo); const manter = MV_ID; await carregar(false); mvLimpar(); }
+  catch (x) { err(x.erro); } finally { ocupado(b, false); mvTipo(MV_TIPO); }
+};
+mvTipo('Entrada');
 })();
