@@ -33,7 +33,7 @@ function ocupado(btn, sim) {
   else { btn.disabled = false; if (btn.dataset.txt) btn.textContent = btn.dataset.txt; }
 }
 function msg(form, texto, ok) { const p = form.querySelector('.msg'); if (!p) return; p.textContent = texto || ''; p.classList.toggle('ok', !!ok); p.classList.toggle('err', !ok); }
-function toast(t, err) { const d = document.createElement('div'); d.className = 'toast' + (err ? ' err' : ''); d.textContent = t; $('toasts').appendChild(d); setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 320); }, 3000); }
+function toast(t, err) { if (!err && /^(Lançado|Transferido)/.test(t)) setTimeout(() => fala(sorteia(F_LANC)), 300); const d = document.createElement('div'); d.className = 'toast' + (err ? ' err' : ''); d.textContent = t; $('toasts').appendChild(d); setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 320); }, 3000); }
 function tremer(el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
 
 // ---------- enfeites ----------
@@ -49,7 +49,7 @@ document.querySelectorAll('.sl').forEach(g => {
 let PREOC = false;
 function rosto(preocupado) { PREOC = !!preocupado; document.querySelectorAll('.mascot:not(.brava):not(.feliz)').forEach(k => expr(k, PREOC ? 'pre' : 'ok')); document.querySelectorAll('.sweat').forEach(s => s.setAttribute('opacity', preocupado ? '.95' : '0')); }
 let ultFala = '';
-function fala(t) { if (t === ultFala) return; ultFala = t; const b = $('bubble'); b.textContent = t; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+function fala(t) { if (!t || t === ultFala) return; ultFala = t; document.querySelectorAll('.bubble').forEach(b => { b.textContent = t; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }); }
 function contar(el, alvo) { const de = +el.textContent || 0; if (de === alvo) return; const t0 = performance.now(); const p = t => { const k = Math.min(1, (t - t0) / 800); el.textContent = Math.round(de + (alvo - de) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(p); }; requestAnimationFrame(p); }
 
 // ---------- login ----------
@@ -101,12 +101,12 @@ async function entrou(u) {
   ME = u; mostrar('app'); window.scrollTo(0, 0);
   $('meNm').textContent = u.nome; $('meNm2').textContent = u.nome; $('meUsr').textContent = '@' + u.usuario + ' · ' + PAPEL[u.papel];
   $('meAv').textContent = (u.nome[0] || '?').toUpperCase(); $('meRole').textContent = PAPEL[u.papel];
-  $('admin').hidden = $('navAdm').hidden = u.papel !== 'admin';
+  $('admin').hidden = $('navAdm').hidden = $('grpAdm').hidden = u.papel !== 'admin';
   $('movimentar').hidden = $('navMov').hidden = $('tileMov').hidden = !['admin', 'operador'].includes(u.papel);
   $('tileAdm').hidden = u.papel !== 'admin';
   $('grid').innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
   await carregar(true);
-  ir(location.hash);
+  ir(location.hash); setTimeout(() => { fala(contexto()[0]); acenar($('mslot') && $('mslot').querySelector('.mascot')); }, 600);
   clearInterval(poll); poll = setInterval(() => { if (!document.hidden) carregar(false); }, 20000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ME) carregar(false); });
@@ -386,8 +386,6 @@ $('hamb').onclick = () => menuLado(!$('side').classList.contains('open')); $('sc
 document.addEventListener('keydown', e => { if (e.key === 'Escape') menuLado(false); });
 // tela inicial
 $('qHome').addEventListener('keydown', e => { if (e.key === 'Enter') { $('q').value = $('qHome').value; $('qHome').value = ''; setF('all'); busca(true); irPara('buscar'); } });
-const FRASES = ['Oi! Eu sou a Komoi, cuido do estoque!', 'Confere o que está para repor 👀', 'Lançou? Fica tudo no histórico!', 'Precisa achar algo? É só digitar.', 'Tudo contado, tudo guardado ✦'];
-let fi = 0;
 function inicioUI() {
   const d = new Date(), h = d.getHours(), nome = ME ? String(ME.nome || '').split(' ')[0] : '';
   $('hOla').textContent = (h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite') + (nome ? ', ' + nome : '') + '!';
@@ -670,7 +668,49 @@ $('mvOk').onclick = async () => {
 };
 mvTipo('Entrada');
 
-// ---------- Komoi: segue o mouse, fica brava quando cutucam, dorme quando ninguém mexe ----------
+// ---------- Komoi: frases, olhar, bronca, sono e o sequestro do mouse ----------
+const sorteia = L => L[Math.floor(Math.random() * L.length)];
+const nomeCurto = () => ME && ME.nome ? String(ME.nome).split(' ')[0] : 'chefe';
+const F_PIADAS = ['Por que o parafuso foi ao psicólogo? Ele vivia se sentindo apertado 🔩😅',
+  'O estoque e eu temos algo em comum: a gente nunca sabe o que tem no fundo da caixa 📦',
+  'Sabe qual é o material mais organizado? O que ainda não chegou 😌',
+  'Contei as ONUs três vezes. Deu três números diferentes. Vou chamar de “estimativa” 🤓',
+  'Meu sonho é um dia o mínimo e o estoque se encontrarem e ficarem em paz ✨',
+  'Fibra óptica é igual fofoca: passa rapidinho de um lado pro outro 💨',
+  'Se o cabo enrolar, a culpa não é minha, eu só guardo 🙈',
+  'Por que a caixa de emenda é tão calma? Porque ela sabe resolver as conexões 😎',
+  'Inventário é tipo dieta: todo mundo promete que começa na segunda 📋',
+  'O splitter é o único que divide as coisas sem brigar 🤝',
+  'Uma vez um rolo de cabo sumiu. Até hoje dizem que ele foi “dar uma volta” 🌀',
+  'Tô pensando em pedir férias. Mas aí quem vai contar os parafusos? 🤔',
+  'Se a bateria pudesse falar, ela ia pedir pra ser carregada no colo 🔋',
+  'Material sem contagem é igual gato: existe, mas ninguém sabe onde 🐈',
+  'Eu não sou bagunceira, eu só tenho um sistema de organização avançado 😏',
+  'Piada de estoque: entrou 10, saiu 12. Ninguém riu, todo mundo foi conferir 😬',
+  'A estante 8 me disse que se sente esquecida. Dá uma passadinha lá 🥺',
+  'Por que o técnico levou escada pro estoque? Pra alcançar o próximo nível 🪜',
+  'Quem lança tudo certinho no sistema ganha um sorriso meu 😊',
+  'Meu hobby? Ver o número do “Para repor” diminuir. Muito relaxante 🧘'];
+const F_LANC = ['Lançado! Eu vi, hein 👀✍️', 'Anotadinho! O histórico agradece 📋', 'Mais um pro histórico. Organização é tudo ✨', 'Isso! Estoque lançado é estoque feliz 📦💛'];
+const F_CARINHO = ['Hehe… 💗', 'Tá bom, pode ficar aí. Só não cutuca 😌', 'Chefe educado é outra coisa ✨', 'Isso é carinho ou tá conferindo se eu tô aqui? 👀'];
+const F_TEDIO = () => [`E aí, ${nomeCurto()}, tá tudo certo por aí? 👀`, 'Ainda tá aí? Pisca duas vezes se precisar de ajuda 😶', 'Tô organizando as caixas na minha cabeça… 📦', `${nomeCurto()}? Alô? Terra chamando 📡`, 'Se ficar parado assim, eu vou contar parafusos sozinha 🔩'];
+const F_ACORDA = ['Ah! Eu não tava dormindo, tava… conferindo de olhos fechados 😳', 'Tô acordada, tô acordada! Nada foi pra lugar nenhum 😅', 'Hã? Quem? Onde? Ah, oi! 😳'];
+const F_SONO = ['Zzz… 37 parafusos… 38… 39…', 'Zzz… caixa de emenda… zzz…', 'Zzz… (o estoque tá quieto)'];
+const BRAVA = [['Ei! Eu não sou botão! 😠', 'Opa, opa! Mão boba no estoque não!', 'Isso foi um clique ou um ataque? 😤', 'Aí não! Tô trabalhando aqui 😠'],
+  ['Mais um clique e eu escondo o seu mouse! 💢', 'Vou anotar isso no histórico, viu? 📝😤', 'Tô sendo cutucada em horário de serviço! 💢', 'Já falei pra não cutucar! 😤'],
+  ['Chega!!! 💢💢', 'Última chance, hein!! 😡', 'Eu tô contando, hein… 💢']];
+const F_DEVOLVE = ['Tá bom, devolvo… mas fica registrado como empréstimo 📋😒', 'Aqui seu mouse. Usado, mas em bom estado 😒', 'Toma. E se comporta, viu? 😤'];
+function contexto() {
+  const h = new Date().getHours(), n = nomeCurto(), rep = MAT.filter(i => status(i).k === 'rep'), sc = MAT.filter(i => num(i.atual) === null).length;
+  const hoje = new Date(); hoje.setHours(0, 0, 0, 0); const mh = MOVS.filter(m => m.ts >= hoje.getTime() && !m.ep).length;
+  const L = [h < 12 ? `Bom dia, ${n}! Café tomado? O estoque não se conta sozinho ☕` : h < 18 ? `Boa tarde, ${n}! Bora deixar esse estoque brilhando ✨` : `Boa noite, ${n}… hora extra? Tô de olho 👀`];
+  if (rep.length) { L.push(`Tem ${rep.length} ${rep.length === 1 ? 'item' : 'itens'} pedindo socorro na lista de repor 🆘`); const x = sorteia(rep); L.push(`Se o ${x.n} acabar, a culpa vai ser de quem? 👀`); }
+  else L.push('Nada pra repor! Hoje eu mereço um aumento 😌');
+  if (sc) L.push(`${sc} ${sc === 1 ? 'material está' : 'materiais estão'} sem contagem… eles também querem atenção 🥺`);
+  L.push(mh ? `Já foram ${mh} ${mh === 1 ? 'movimentação' : 'movimentações'} hoje. Tô anotando tudo ✍️` : 'Nenhuma movimentação hoje. Tá tudo parado ou alguém esqueceu de lançar? 🤨');
+  L.push(sorteia(F_PIADAS), sorteia(F_PIADAS), 'Dica: clica numa prateleira no Mapa e eu mostro o que tem nela 🗺️', 'Sabia que dá pra copiar os relatórios direto pro Excel? 📊', 'Material com nome errado? Corrigir cadastro resolve, e fica registrado 📝');
+  return L;
+}
 const MOV_RED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function expr(k, e) {
   const m = k.querySelector('.mouth'), b = k.querySelector('.sobr');
@@ -678,7 +718,7 @@ function expr(k, e) {
   if (b) b.setAttribute('d', b.dataset[e === 'feliz' ? 'ok' : e] || b.dataset.ok);
   k.querySelectorAll('.sweat').forEach(x => x.setAttribute('opacity', e === 'pre' ? '.95' : '0'));
 }
-let alvoX = innerWidth / 2, alvoY = innerHeight / 3, rafK = 0, paradoT = 0, raiva = 0, raivaT = 0;
+let alvoX = innerWidth / 2, alvoY = innerHeight / 3, rafK = 0, tedioT = 0, sonoT = 0, raiva = 0, raivaT = 0, tipoPont = 'mouse', sequestro = false, fraseT = 0;
 function olhar() {
   rafK = 0;
   document.querySelectorAll('.mascot').forEach(k => {
@@ -687,33 +727,80 @@ function olhar() {
     let dx = (alvoX - cx) / (innerWidth / 2), dy = (alvoY - cy) / (innerHeight / 2);
     dx = Math.max(-1, Math.min(1, dx)); dy = Math.max(-1, Math.min(1, dy));
     const o = k.querySelector('.olhar'), c = k.querySelector('.cabeca');
-    if (o) o.style.transform = `translate(${(dx * 3.2).toFixed(2)}px, ${(dy * 3).toFixed(2)}px)`;
+    if (o) o.style.transform = `translate(${(dx * 2).toFixed(2)}px, ${(dy * 1.8).toFixed(2)}px)`;
     if (c && !MOV_RED) c.style.transform = `rotate(${(dx * 7).toFixed(2)}deg) translate(${(dx * 2).toFixed(2)}px, ${(dy * 1.5).toFixed(2)}px)`;
   });
 }
-function mexeu(x, y) {
-  alvoX = x; alvoY = y; if (!rafK) rafK = requestAnimationFrame(olhar);
-  if (document.querySelector('.mascot.dorme')) { document.querySelectorAll('.mascot.dorme').forEach(k => k.classList.remove('dorme')); fala('Ah! Tô acordada, tô acordada! 😳'); }
-  clearTimeout(paradoT); paradoT = setTimeout(dormir, 40000);
+function relogios() {
+  clearTimeout(tedioT); clearTimeout(sonoT);
+  tedioT = setTimeout(() => { if (!raiva && !sequestro && !document.hidden) { document.querySelectorAll('.mascot').forEach(k => { k.classList.remove('pula'); void k.getBoundingClientRect(); k.classList.add('pula', 'curiosa'); }); fala(sorteia(F_TEDIO())); } }, 20000);
+  sonoT = setTimeout(dormir, 55000);
 }
-function dormir() { if (document.hidden) return; document.querySelectorAll('.mascot').forEach(k => { if (!k.classList.contains('brava')) k.classList.add('dorme'); }); fala('Zzz… (o estoque tá quieto)'); }
-addEventListener('pointermove', e => mexeu(e.clientX, e.clientY), { passive: true });
-addEventListener('pointerdown', e => mexeu(e.clientX, e.clientY), { passive: true });
+function mexeu(e) {
+  alvoX = e.clientX; alvoY = e.clientY; tipoPont = e.pointerType || 'mouse';
+  if (!rafK) rafK = requestAnimationFrame(olhar);
+  document.querySelectorAll('.mascot.curiosa').forEach(k => k.classList.remove('curiosa'));
+  if (document.querySelector('.mascot.dorme')) { document.querySelectorAll('.mascot.dorme').forEach(k => k.classList.remove('dorme')); fala(sorteia(F_ACORDA)); }
+  relogios();
+}
+function dormir() { if (document.hidden || raiva || sequestro) return; document.querySelectorAll('.mascot').forEach(k => k.classList.add('dorme')); fala(sorteia(F_SONO)); }
+addEventListener('pointermove', mexeu, { passive: true });
+addEventListener('pointerdown', mexeu, { passive: true });
+addEventListener('keydown', () => relogios());
 addEventListener('resize', () => { if (!rafK) rafK = requestAnimationFrame(olhar); });
-const BRAVA = [['Ei! Não cutuca! 😠', 'Hmph! Tô trabalhando aqui!', 'Ai! Isso doeu! 😤'], ['Para com isso!! 💢', 'Já falei pra não cutucar!', 'Vou contar pro gerente! 😤'], ['CHEGA!!! 💢💢', 'Eu vou esconder um parafuso de você!', 'Grrr… vou bagunçar o estoque! 😡']];
+function acalmar(k, nivel) {
+  raiva = 0; k.classList.remove('brava', 'treme'); delete k.dataset.nivel; expr(k, 'feliz'); k.classList.add('feliz');
+  fala(nivel ? '…tá bom, tá perdoado. Mas não faz de novo! 😤' : 'Hmph… tudo bem 😒');
+  setTimeout(() => { if (!raiva) { k.classList.remove('feliz'); expr(k, PREOC ? 'pre' : 'ok'); } }, 2200);
+}
 function cutucar(k) {
-  raiva = Math.min(raiva + 1, 6); clearTimeout(raivaT);
-  const nivel = raiva <= 2 ? 0 : raiva <= 4 ? 1 : 2, F = BRAVA[nivel];
-  k.classList.remove('dorme', 'feliz', 'brava', 'treme'); void k.getBoundingClientRect();
+  if (sequestro) return;
+  raiva = Math.min(raiva + 1, 7); clearTimeout(raivaT);
+  if (raiva >= 7 && tipoPont === 'mouse' && !MOV_RED) { roubarMouse(k); return; }
+  const nivel = raiva <= 2 ? 0 : raiva <= 4 ? 1 : 2;
+  k.classList.remove('dorme', 'feliz', 'curiosa', 'brava', 'treme'); void k.getBoundingClientRect();
   k.classList.add('brava', 'treme'); k.dataset.nivel = nivel; expr(k, 'bravo');
-  fala(F[Math.floor(Math.random() * F.length)]);
-  raivaT = setTimeout(() => { raiva = 0; k.classList.remove('brava', 'treme'); delete k.dataset.nivel; expr(k, 'feliz'); k.classList.add('feliz'); fala(nivel ? '…tá bom, tá perdoado. Mas não faz de novo!' : 'Hmph… tudo bem.'); setTimeout(() => { k.classList.remove('feliz'); expr(k, PREOC ? 'pre' : 'ok'); }, 2200); }, 1800 + nivel * 700);
+  fala(sorteia(BRAVA[nivel]));
+  raivaT = setTimeout(() => acalmar(k, nivel), 1900 + nivel * 800);
+}
+// irritou demais: ela pega o mouse e esconde na caixa
+function roubarMouse(k) {
+  sequestro = true; clearTimeout(raivaT);
+  const caixa = k.querySelector('.caixa'), rc = caixa.getBoundingClientRect();
+  const fx = document.createElement('div'); fx.className = 'mouse-falso'; fx.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 2l15 11-7 1 4 8-3 1.5-4-8-5 5z" fill="#fff" stroke="#10213a" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+  fx.style.left = alvoX + 'px'; fx.style.top = alvoY + 'px'; document.body.appendChild(fx);
+  document.documentElement.classList.add('sem-mouse');
+  k.classList.remove('treme', 'feliz', 'curiosa'); k.classList.add('brava'); k.dataset.nivel = 2; expr(k, 'bravo');
+  fala(`PRONTO! Seu mouse agora é patrimônio do estoque! 📦😤`);
+  caixa.classList.add('abre');
+  const bx = rc.left + rc.width / 2 - alvoX, by = rc.top + rc.height * 0.3 - alvoY;
+  const voo = fx.animate([{ transform: 'translate(0,0) rotate(0) scale(1)' }, { transform: `translate(${bx * 0.5}px, ${by * 0.5 - 80}px) rotate(200deg) scale(1.2)`, offset: 0.5 }, { transform: `translate(${bx}px, ${by}px) rotate(400deg) scale(.25)` }], { duration: 900, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' });
+  let devolvido = false;
+  const devolver = () => {
+    if (devolvido) return; devolvido = true; removeEventListener('keydown', devolver);
+    fala(sorteia(F_DEVOLVE)); caixa.classList.add('abre');
+    const volta = fx.animate([{ transform: `translate(${bx}px, ${by}px) scale(.25)` }, { transform: `translate(${bx * 0.5}px, ${by * 0.5 - 90}px) rotate(-180deg) scale(1.3)`, offset: 0.55 }, { transform: 'translate(0,0) rotate(-360deg) scale(1)' }], { duration: 900, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' });
+    const fim = () => { fx.remove(); document.documentElement.classList.remove('sem-mouse'); caixa.classList.remove('abre', 'mexe'); sequestro = false; acalmar(k, 1); };
+    volta.onfinish = fim; setTimeout(() => { if (fx.isConnected) fim(); }, 1500);
+  };
+  voo.onfinish = () => { caixa.classList.remove('abre'); caixa.classList.add('mexe'); fx.style.opacity = '0'; setTimeout(() => { fala('Hihi… tá na caixa. Vai ter que pedir com educação 😏'); }, 900); setTimeout(() => { fx.style.opacity = '1'; devolver(); }, 4200); };
+  addEventListener('keydown', devolver);
+  setTimeout(() => { if (!devolvido) { fx.style.opacity = '1'; devolver(); } }, 7000);
 }
 document.addEventListener('click', e => { const sl = e.target.closest('.mslot'); if (!sl) return; const k = sl.querySelector('.mascot'); if (k) cutucar(k); });
-// carinho: passar o mouse devagar em cima deixa ela feliz
-document.addEventListener('pointerover', e => { const sl = e.target.closest && e.target.closest('.mslot'); if (!sl || raiva) return; const k = sl.querySelector('.mascot'); if (!k || k.classList.contains('feliz')) return; k.classList.add('feliz'); expr(k, 'feliz'); });
-document.addEventListener('pointerout', e => { const sl = e.target.closest && e.target.closest('.mslot'); if (!sl || (e.relatedTarget && sl.contains(e.relatedTarget))) return; const k = sl.querySelector('.mascot'); if (!k || raiva) return; k.classList.remove('feliz'); expr(k, PREOC ? 'pre' : 'ok'); });
-// de vez em quando ela dá um pulinho sozinha
-setInterval(() => { if (document.hidden || raiva || MOV_RED) return; document.querySelectorAll('.mascot:not(.dorme)').forEach(k => { if (Math.random() < 0.35) { k.classList.remove('pula'); void k.getBoundingClientRect(); k.classList.add('pula'); } }); }, 9000);
-paradoT = setTimeout(dormir, 40000);
+document.addEventListener('pointerover', e => { const sl = e.target.closest && e.target.closest('.mslot'); if (!sl || raiva || sequestro) return; const k = sl.querySelector('.mascot'); if (!k || k.classList.contains('feliz')) return; k.classList.add('feliz'); expr(k, 'feliz'); if (Math.random() < 0.5) fala(sorteia(F_CARINHO)); else acenar(k, `Oi, ${nomeCurto()}! 👋`); });
+document.addEventListener('pointerout', e => { const sl = e.target.closest && e.target.closest('.mslot'); if (!sl || (e.relatedTarget && sl.contains(e.relatedTarget))) return; const k = sl.querySelector('.mascot'); if (!k || raiva || sequestro) return; k.classList.remove('feliz'); expr(k, PREOC ? 'pre' : 'ok'); });
+// de vez em quando: pulinho e um comentário sobre o estoque
+setInterval(() => { if (document.hidden || raiva || sequestro || MOV_RED) return; document.querySelectorAll('.mascot:not(.dorme)').forEach(k => { if (Math.random() < 0.35) { k.classList.remove('pula'); void k.getBoundingClientRect(); k.classList.add('pula'); } }); }, 9000);
+fraseT = setInterval(() => { if (document.hidden || raiva || sequestro || !ME || document.querySelector('.mascot.dorme') || !$('inicio').classList.contains('ativa')) return; fala(Math.random() < 0.4 ? sorteia(F_PIADAS) : sorteia(contexto())); }, 22000);
+// acenar e passear
+function acenar(k, frase) { if (!k || raiva || sequestro) return; k.classList.remove('acena'); void k.getBoundingClientRect(); k.classList.add('acena'); setTimeout(() => k.classList.remove('acena'), 1900); if (frase) fala(frase); }
+function passear() {
+  const sl = $('mslot'), k = sl && sl.querySelector('.mascot'); if (!k || raiva || sequestro || k.classList.contains('dorme') || MOV_RED || !$('inicio').classList.contains('ativa')) return;
+  sl.classList.remove('anda'); void sl.offsetWidth; sl.classList.add('anda'); k.classList.add('passos');
+  fala(sorteia(['Vou dar uma voltinha pra conferir as prateleiras 🚶‍♀️', 'Ronda do estoque! Tudo em ordem por aqui? 👀', 'Esticando as pernas… contar parafuso cansa 😮‍💨']));
+  setTimeout(() => { sl.classList.remove('anda'); k.classList.remove('passos'); acenar(k, sorteia(['Voltei! Tudo certo por lá ✅', `Oi de novo, ${nomeCurto()}! 👋`])); }, 6200);
+}
+setInterval(() => { if (document.hidden || raiva || sequestro) return; const k = $('mslot') && $('mslot').querySelector('.mascot'); const r = Math.random(); if (r < 0.35) passear(); else if (r < 0.6) acenar(k); }, 15000);
+relogios();
 })();

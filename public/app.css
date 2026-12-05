@@ -356,3 +356,75 @@ img.logo{background:none;box-shadow:0 6px 18px rgba(224,123,0,.35);padding:0;obj
 .mascot.dorme{animation:bob 5s ease-in-out infinite}
 .mslot{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 @media(prefers-reduced-motion:reduce){.mascot,.mascot *{animation:none!important;transition:none!important}}
+
+/* ================= tema branco e laranja ================= */
+.side{background:var(--card);color:var(--ink);background-image:none;border-right:1px solid var(--line);box-shadow:4px 0 24px rgba(16,33,58,.04)}
+.sbrand{border-bottom:1px solid var(--line)}
+.sbrand b{color:var(--ink)}.sbrand small{color:var(--mut);opacity:1}
+.ngrp{display:block;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);padding:12px 12px 4px;opacity:.8}
+.snav{gap:2px}
+.snav a{color:light-dark(#3d4d61,#c3d0de)}
+.snav a svg{color:var(--or)}
+.snav a:hover{background:var(--orl);color:var(--or)}
+.snav a.on{background:linear-gradient(135deg,#ff9a1f,#e07b00);color:#fff}
+.snav a.on svg{color:#fff}
+.sfoot{color:var(--mut);opacity:1}
+.tbar{border-bottom:0;box-shadow:0 1px 0 var(--line)}
+.tbar::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:3px;background:linear-gradient(90deg,#e07b00,#ffb347 40%,transparent)}
+.hello{background:linear-gradient(120deg,#ff9a1f 0%,#e98400 45%,#c96d00 100%);background-size:auto;color:#fff;box-shadow:0 18px 40px rgba(224,123,0,.28)}
+.hello::before{content:"";position:absolute;inset:0;background-image:radial-gradient(circle,rgba(255,255,255,.16) 1.3px,transparent 1.7px);background-size:14px 14px;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 60%)}
+.hello::after{content:"W";position:absolute;right:-30px;bottom:-70px;font-size:260px;font-weight:900;color:rgba(255,255,255,.08);line-height:1;pointer-events:none}
+.hello>*{position:relative;z-index:1}
+.hello .dt{opacity:.9}.hello .hsub{opacity:.95}
+.hello .sbox>svg{stroke:var(--or)}
+.masc{position:relative}
+.masc::before{content:"";position:absolute;width:190px;height:190px;border-radius:50%;background:rgba(255,255,255,.2);top:36px;left:50%;transform:translateX(-50%);z-index:-1}
+.mnome{background:#fff;color:var(--or);border:0}
+.bubble{border-color:var(--or)!important}
+.bubble::after{border-top-color:var(--or)!important}
+h3.bloco{margin:22px 0 10px;font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);display:flex;align-items:center;gap:10px}
+h3.bloco::after{content:"";flex:1;height:1px;background:var(--line)}
+.kpi{border-top:3px solid transparent;transition:border-color .2s,transform .2s}
+.kpi:hover{border-top-color:var(--or);transform:translateY(-2px)}
+.tile .ti{background:linear-gradient(135deg,#fff1e0,#ffe0b8)}
+.chip[aria-pressed=true]{background:var(--or);border-color:var(--or)}
+.btn{background:var(--or)}.btn:hover{background:#c96d00}
+.btn.gh{background:var(--card);color:var(--ink)}
+.btn.gh:hover{background:var(--orl);color:var(--or)}
+.card:hover{border-color:var(--or)}
+.sbox.pg input{box-shadow:0 0 0 4px rgba(224,123,0,.12)!important}
+/* tela de entrada com balão */
+.masc2{display:flex;align-items:flex-start;gap:6px}
+.masc2 .bubble{margin-top:24px;max-width:220px}
+.masc2 .mslot .mascot{width:170px}
+/* Komoi: caixa, curiosa, mouse roubado */
+.mascot .tampa{transform-box:fill-box;transform-origin:50% 100%;transition:transform .25s}
+.mascot .caixa.abre .tampa{transform:translateY(-5px) scaleY(-1)}
+.mascot .caixa{transform-box:fill-box;transform-origin:50% 100%}
+.mascot .caixa.mexe{animation:caixaMexe .5s ease-in-out infinite}
+@keyframes caixaMexe{0%,100%{transform:rotate(0)}25%{transform:rotate(-6deg) translateY(-1px)}75%{transform:rotate(6deg) translateY(-1px)}}
+.mascot.curiosa .cabeca{transform:rotate(-12deg)!important;transition:transform .5s}
+.mouse-falso{position:fixed;width:26px;height:26px;margin:-2px 0 0 -4px;z-index:9999;pointer-events:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35));transition:opacity .2s}
+.mouse-falso svg{width:100%;height:100%}
+html.sem-mouse,html.sem-mouse *{cursor:none!important}
+@media(max-width:900px){.masc::before{width:110px;height:110px;top:6px}.hello::after{font-size:160px}}
+.mslot .mascot{width:205px}
+.auth-art{background:linear-gradient(140deg,#ff9a1f 0%,#e98400 50%,#b85f00 100%)}
+.auth-art .jp,.auth-art .feats>*{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3);color:#fff}
+.auth-art .feats svg{stroke:#fff}
+.auth-art .logo{box-shadow:0 6px 18px rgba(0,0,0,.18)}
+@media(max-width:900px){.mslot .mascot{width:120px}}
+/* Komoi: acenar, andar */
+.mascot .bracoD{transform-box:view-box;transform-origin:101px 120px}
+.mascot.acena .bracoD{animation:acena 1.8s ease-in-out}
+@keyframes acena{0%{transform:rotate(0)}15%{transform:rotate(-150deg)}30%{transform:rotate(-120deg)}45%{transform:rotate(-155deg)}60%{transform:rotate(-120deg)}75%{transform:rotate(-150deg)}100%{transform:rotate(0)}}
+.mascot .pernaE,.mascot .pernaD{transform-box:view-box}
+.mascot.passos .pernaE{animation:passo .36s ease-in-out infinite}
+.mascot.passos .pernaD{animation:passo .36s ease-in-out infinite reverse}
+@keyframes passo{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.mascot.passos{animation:andarBob .36s ease-in-out infinite!important}
+@keyframes andarBob{50%{transform:translateY(-3px)}}
+.mslot{--dist:-140px}
+.mslot.anda{animation:passeio 6s ease-in-out}
+@keyframes passeio{0%{transform:none}6%{transform:scaleX(-1)}44%{transform:translateX(var(--dist)) scaleX(-1)}54%{transform:translateX(var(--dist)) scaleX(1)}94%{transform:translateX(0) scaleX(1)}100%{transform:none}}
+@media(max-width:900px){.mslot{--dist:-60px}}
