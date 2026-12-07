@@ -33,7 +33,7 @@ function ocupado(btn, sim) {
   else { btn.disabled = false; if (btn.dataset.txt) btn.textContent = btn.dataset.txt; }
 }
 function msg(form, texto, ok) { const p = form.querySelector('.msg'); if (!p) return; p.textContent = texto || ''; p.classList.toggle('ok', !!ok); p.classList.toggle('err', !ok); }
-function toast(t, err) { if (!err && /^(Lançado|Transferido)/.test(t)) setTimeout(() => fala(sorteia(F_LANC)), 300); const d = document.createElement('div'); d.className = 'toast' + (err ? ' err' : ''); d.textContent = t; $('toasts').appendChild(d); setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 320); }, 3000); }
+function toast(t, err) { if (typeof brainToast === 'function') brainToast(t, err); const d = document.createElement('div'); d.className = 'toast' + (err ? ' err' : ''); d.textContent = t; $('toasts').appendChild(d); setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 320); }, 3000); }
 function tremer(el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
 
 // ---------- enfeites ----------
@@ -47,9 +47,22 @@ document.querySelectorAll('.sl').forEach(g => {
   }
 });
 let PREOC = false;
+// Komoi Brain 1.0: motor contextual local. Não usa API externa nem transmite dados.
+let brainTimer = 0, brainState = 'ocioso', brainLast = 0;
+function brainSet(state, duration = 2600) {
+  brainState = state;
+  document.querySelectorAll('.mascot').forEach(k => {
+    k.classList.remove('brain-thinking', 'brain-working', 'brain-alert', 'brain-happy');
+    if (state !== 'ocioso') k.classList.add('brain-' + state);
+    k.dataset.brain = state;
+  });
+  clearTimeout(brainTimer);
+  if (state !== 'ocioso') brainTimer = setTimeout(() => brainSet('ocioso', 0), duration);
+}
 function rosto(preocupado) { PREOC = !!preocupado; document.querySelectorAll('.mascot:not(.brava):not(.feliz)').forEach(k => expr(k, PREOC ? 'pre' : 'ok')); document.querySelectorAll('.sweat').forEach(s => s.setAttribute('opacity', preocupado ? '.95' : '0')); }
 let ultFala = '';
-function fala(t) { if (!t || t === ultFala) return; ultFala = t; document.querySelectorAll('.bubble').forEach(b => { b.textContent = t; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }); }
+let dockT = 0;
+function fala(t) { if (!t) return; ultFala = t; document.querySelectorAll('.bubble').forEach(b => { b.textContent = t; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }); const d = $('bDock'); if (d) { d.classList.add('show'); clearTimeout(dockT); dockT = setTimeout(() => d.classList.remove('show'), 6500); } }
 function contar(el, alvo) { const de = +el.textContent || 0; if (de === alvo) return; const t0 = performance.now(); const p = t => { const k = Math.min(1, (t - t0) / 800); el.textContent = Math.round(de + (alvo - de) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(p); }; requestAnimationFrame(p); }
 
 // ---------- login ----------
@@ -92,7 +105,7 @@ $('fCad').addEventListener('submit', async e => {
 // ---------- sessão ----------
 function mostrar(qual) { $('boot').hidden = qual !== 'boot'; $('auth').hidden = qual !== 'auth'; $('app').hidden = qual !== 'app'; }
 function sair(expirou) {
-  clearInterval(poll); poll = null; ME = null;
+  clearInterval(poll); poll = null; ME = null; if (typeof brainSet === 'function') brainSet('ocioso', 0); $('dock').hidden = true;
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   mostrar('auth'); aba(false);
   if (expirou) msg($('fLogin'), 'Sua sessão terminou. Entre de novo.');
@@ -106,10 +119,10 @@ async function entrou(u) {
   $('tileAdm').hidden = u.papel !== 'admin';
   $('grid').innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
   await carregar(true);
-  ir(location.hash); setTimeout(() => { fala(contexto()[0]); acenar($('mslot') && $('mslot').querySelector('.mascot')); }, 600);
+  ir(location.hash); setTimeout(() => { fala(contexto()[0]); acenar($('mslot') && $('mslot').querySelector('.mascot')); }, 600); setTimeout(cena, 6000);
   clearInterval(poll); poll = setInterval(() => { if (!document.hidden) carregar(false); }, 20000);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && ME) carregar(false); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) brainSet('ocioso', 0); else if (ME) carregar(false); });
 $('meBtn').onclick = e => { e.stopPropagation(); const m = $('meMenu'); m.hidden = !m.hidden; $('meBtn').setAttribute('aria-expanded', String(!m.hidden)); };
 document.addEventListener('click', e => { if (!e.target.closest('.me')) { $('meMenu').hidden = true; $('meBtn').setAttribute('aria-expanded', 'false'); } });
 $('mSair').onclick = async () => { try { await api('POST', '/api/sair', {}); } catch { } sair(false); toast('Você saiu do sistema.'); };
@@ -184,7 +197,7 @@ function busca(brilho) {
   requestAnimationFrame(() => setTimeout(() => $('grid').querySelectorAll('.meter i').forEach(m => { m.style.width = m.dataset.w + '%'; }), 40));
   $('resInfo').textContent = L.length + ' de ' + MAT.length + ' materiais' + (q ? ' para “' + q + '”' : '');
   const r = repList().length;
-  if (q) fala(L.length ? `Achei ${L.length}! Clica pra ver ✦` : 'Hmm… não achei nada.'); else fala(r ? `Tem ${r} ${r === 1 ? 'item' : 'itens'} pra repor!` : 'Tudo em ordem no estoque!');
+  if (q && brilho && L.length) fala(`Achei ${L.length}! Clica pra ver ✦`); if (brilho && typeof brainBusca === 'function') brainBusca(q, L.length);
   rosto(q ? !L.length : r > 0);
 }
 function setF(f) { F = f; document.querySelectorAll('.chip[data-f]').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.f === f))); busca(); }
@@ -364,7 +377,7 @@ $('fCfg').addEventListener('submit', async e => {
 });
 
 function tudo(primeira) {
-  busca(primeira); kpis(); mapa(); repor(); historico(); relatorios(); movUI(); inicioUI(); usuarios(); preencherCfg(); listasEditor();
+  busca(primeira); kpis(); mapa(); repor(); historico(); relatorios(); movUI(); inicioUI(); usuarios(); preencherCfg(); listasEditor(); if (typeof brainDepois === 'function') brainDepois();
   const cats = [...new Set(MAT.map(i => i.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt'));
   const cs = $('cat'), cv = cs.value; cs.innerHTML = '<option value="">Todas as categorias</option>' + cats.map(c => `<option>${esc(c)}</option>`).join(''); cs.value = cats.includes(cv) ? cv : ''; CAT = cs.value;
   if ($('ficha').open && cur && !$('ficha').contains(document.activeElement)) ficha(cur, true);
@@ -376,6 +389,7 @@ function ir(h) {
   document.querySelectorAll('main .s').forEach(x => x.classList.toggle('ativa', x === sec));
   let tit = 'Início'; document.querySelectorAll('#nav a').forEach(a => { const on = a.getAttribute('href') === '#' + id; a.classList.toggle('on', on); if (on) tit = a.querySelector('span').textContent; });
   $('pgT').textContent = tit; document.title = tit + ' · Estoque Wavemax H7';
+  $('dock').hidden = id === 'inicio' || !ME; if (typeof brainPagina === 'function') brainPagina(id);
   menuLado(false); window.scrollTo(0, 0);
   if (id === 'buscar') setTimeout(() => $('q').focus({ preventScroll: true }), 50);
 }
@@ -675,31 +689,29 @@ const F_PIADAS = ['Por que o parafuso foi ao psicólogo? Ele vivia se sentindo a
   'O estoque e eu temos algo em comum: a gente nunca sabe o que tem no fundo da caixa 📦',
   'Sabe qual é o material mais organizado? O que ainda não chegou 😌',
   'Contei as ONUs três vezes. Deu três números diferentes. Vou chamar de “estimativa” 🤓',
-  'Meu sonho é um dia o mínimo e o estoque se encontrarem e ficarem em paz ✨',
-  'Fibra óptica é igual fofoca: passa rapidinho de um lado pro outro 💨',
+    'Fibra óptica é igual fofoca: passa rapidinho de um lado pro outro 💨',
   'Se o cabo enrolar, a culpa não é minha, eu só guardo 🙈',
   'Por que a caixa de emenda é tão calma? Porque ela sabe resolver as conexões 😎',
   'Inventário é tipo dieta: todo mundo promete que começa na segunda 📋',
   'O splitter é o único que divide as coisas sem brigar 🤝',
   'Uma vez um rolo de cabo sumiu. Até hoje dizem que ele foi “dar uma volta” 🌀',
   'Tô pensando em pedir férias. Mas aí quem vai contar os parafusos? 🤔',
-  'Se a bateria pudesse falar, ela ia pedir pra ser carregada no colo 🔋',
+  'A bateria do estoque nunca reclama de cansaço. Ela só descarrega 🔋😴',
   'Material sem contagem é igual gato: existe, mas ninguém sabe onde 🐈',
   'Eu não sou bagunceira, eu só tenho um sistema de organização avançado 😏',
   'Piada de estoque: entrou 10, saiu 12. Ninguém riu, todo mundo foi conferir 😬',
   'A estante 8 me disse que se sente esquecida. Dá uma passadinha lá 🥺',
   'Por que o técnico levou escada pro estoque? Pra alcançar o próximo nível 🪜',
-  'Quem lança tudo certinho no sistema ganha um sorriso meu 😊',
+  'Quem lança tudo certinho no sistema ganha estrelinha ⭐',
   'Meu hobby? Ver o número do “Para repor” diminuir. Muito relaxante 🧘'];
 const F_LANC = ['Lançado! Eu vi, hein 👀✍️', 'Anotadinho! O histórico agradece 📋', 'Mais um pro histórico. Organização é tudo ✨', 'Isso! Estoque lançado é estoque feliz 📦💛'];
-const F_CARINHO = ['Hehe… 💗', 'Tá bom, pode ficar aí. Só não cutuca 😌', 'Chefe educado é outra coisa ✨', 'Isso é carinho ou tá conferindo se eu tô aqui? 👀'];
 const F_TEDIO = () => [`E aí, ${nomeCurto()}, tá tudo certo por aí? 👀`, 'Ainda tá aí? Pisca duas vezes se precisar de ajuda 😶', 'Tô organizando as caixas na minha cabeça… 📦', `${nomeCurto()}? Alô? Terra chamando 📡`, 'Se ficar parado assim, eu vou contar parafusos sozinha 🔩'];
 const F_ACORDA = ['Ah! Eu não tava dormindo, tava… conferindo de olhos fechados 😳', 'Tô acordada, tô acordada! Nada foi pra lugar nenhum 😅', 'Hã? Quem? Onde? Ah, oi! 😳'];
 const F_SONO = ['Zzz… 37 parafusos… 38… 39…', 'Zzz… caixa de emenda… zzz…', 'Zzz… (o estoque tá quieto)'];
-const BRAVA = [['Ei! Eu não sou botão! 😠', 'Opa, opa! Mão boba no estoque não!', 'Isso foi um clique ou um ataque? 😤', 'Aí não! Tô trabalhando aqui 😠'],
-  ['Mais um clique e eu escondo o seu mouse! 💢', 'Vou anotar isso no histórico, viu? 📝😤', 'Tô sendo cutucada em horário de serviço! 💢', 'Já falei pra não cutucar! 😤'],
-  ['Chega!!! 💢💢', 'Última chance, hein!! 😡', 'Eu tô contando, hein… 💢']];
-const F_DEVOLVE = ['Tá bom, devolvo… mas fica registrado como empréstimo 📋😒', 'Aqui seu mouse. Usado, mas em bom estado 😒', 'Toma. E se comporta, viu? 😤'];
+const BRAVA = [['Ei! Eu não sou botão! 😠', 'Opa! Tô trabalhando aqui 😤', 'Isso foi um clique ou um ataque? 😠'],
+  ['Para com isso! Tô contando parafuso! 💢', 'Vou anotar isso no histórico, viu? 📝😤', 'Mais um clique e eu escondo o seu mouse! 💢'],
+  ['Última chance, hein!! 😡', 'Eu avisei… 💢💢']];
+const F_DEVOLVE = ['Tá bom, devolvo… mas fica registrado como empréstimo 📋😒', 'Aqui seu mouse. Usado, mas em bom estado 😒', 'Toma! E nada de cutucar de novo 😤'];
 function contexto() {
   const h = new Date().getHours(), n = nomeCurto(), rep = MAT.filter(i => status(i).k === 'rep'), sc = MAT.filter(i => num(i.atual) === null).length;
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0); const mh = MOVS.filter(m => m.ts >= hoje.getTime() && !m.ep).length;
@@ -749,19 +761,19 @@ addEventListener('pointerdown', mexeu, { passive: true });
 addEventListener('keydown', () => relogios());
 addEventListener('resize', () => { if (!rafK) rafK = requestAnimationFrame(olhar); });
 function acalmar(k, nivel) {
-  raiva = 0; k.classList.remove('brava', 'treme'); delete k.dataset.nivel; expr(k, 'feliz'); k.classList.add('feliz');
+  raiva = 0; k.classList.remove('brava', 'treme'); delete k.dataset.nivel; expr(k, 'feliz');
   fala(nivel ? '…tá bom, tá perdoado. Mas não faz de novo! 😤' : 'Hmph… tudo bem 😒');
   setTimeout(() => { if (!raiva) { k.classList.remove('feliz'); expr(k, PREOC ? 'pre' : 'ok'); } }, 2200);
 }
 function cutucar(k) {
   if (sequestro) return;
-  raiva = Math.min(raiva + 1, 7); clearTimeout(raivaT);
-  if (raiva >= 7 && tipoPont === 'mouse' && !MOV_RED) { roubarMouse(k); return; }
-  const nivel = raiva <= 2 ? 0 : raiva <= 4 ? 1 : 2;
-  k.classList.remove('dorme', 'feliz', 'curiosa', 'brava', 'treme'); void k.getBoundingClientRect();
-  k.classList.add('brava', 'treme'); k.dataset.nivel = nivel; expr(k, 'bravo');
+  raiva = Math.min(raiva + 1, 5); clearTimeout(raivaT);
+  if (raiva >= 5 && tipoPont !== 'touch') { roubarMouse(k); return; }
+  const nivel = raiva <= 1 ? 0 : raiva <= 3 ? 1 : 2;
+  k.classList.remove('dorme', 'feliz', 'curiosa', 'brava'); corpoAnim(k, 'treme', 1600);
+  k.classList.add('brava'); k.dataset.nivel = nivel; expr(k, 'bravo');
   fala(sorteia(BRAVA[nivel]));
-  raivaT = setTimeout(() => acalmar(k, nivel), 1900 + nivel * 800);
+  raivaT = setTimeout(() => acalmar(k, nivel), 6000);
 }
 // irritou demais: ela pega o mouse e esconde na caixa
 function roubarMouse(k) {
@@ -783,16 +795,12 @@ function roubarMouse(k) {
     const fim = () => { fx.remove(); document.documentElement.classList.remove('sem-mouse'); caixa.classList.remove('abre', 'mexe'); sequestro = false; acalmar(k, 1); };
     volta.onfinish = fim; setTimeout(() => { if (fx.isConnected) fim(); }, 1500);
   };
-  voo.onfinish = () => { caixa.classList.remove('abre'); caixa.classList.add('mexe'); fx.style.opacity = '0'; setTimeout(() => { fala('Hihi… tá na caixa. Vai ter que pedir com educação 😏'); }, 900); setTimeout(() => { fx.style.opacity = '1'; devolver(); }, 4200); };
+  voo.onfinish = () => { caixa.classList.remove('abre'); caixa.classList.add('mexe'); fx.style.opacity = '0'; setTimeout(() => { fala('Tá na caixa! Aperta qualquer tecla pra pedir desculpa 😤'); }, 900); setTimeout(() => { fx.style.opacity = '1'; devolver(); }, 4200); };
   addEventListener('keydown', devolver);
   setTimeout(() => { if (!devolvido) { fx.style.opacity = '1'; devolver(); } }, 7000);
 }
-document.addEventListener('click', e => { const sl = e.target.closest('.mslot'); if (!sl) return; const k = sl.querySelector('.mascot'); if (k) cutucar(k); });
-document.addEventListener('pointerover', e => { const sl = e.target.closest && e.target.closest('.mslot'); if (!sl || raiva || sequestro) return; const k = sl.querySelector('.mascot'); if (!k || k.classList.contains('feliz')) return; k.classList.add('feliz'); expr(k, 'feliz'); if (Math.random() < 0.5) fala(sorteia(F_CARINHO)); else acenar(k, `Oi, ${nomeCurto()}! 👋`); });
-document.addEventListener('pointerout', e => { const sl = e.target.closest && e.target.closest('.mslot'); if (!sl || (e.relatedTarget && sl.contains(e.relatedTarget))) return; const k = sl.querySelector('.mascot'); if (!k || raiva || sequestro) return; k.classList.remove('feliz'); expr(k, PREOC ? 'pre' : 'ok'); });
+document.addEventListener('click', e => { if (e.target.closest('.bubble') && !raiva && !sequestro) { const k = document.querySelector('#mslot .mascot'); acenar(k); fala(sorteia(REP_PIADAS)); return; } const sl = e.target.closest('.mslot'); if (!sl) return; const k = sl.querySelector('.mascot'); if (k) cutucar(k); });
 // de vez em quando: pulinho e um comentário sobre o estoque
-setInterval(() => { if (document.hidden || raiva || sequestro || MOV_RED) return; document.querySelectorAll('.mascot:not(.dorme)').forEach(k => { if (Math.random() < 0.35) { k.classList.remove('pula'); void k.getBoundingClientRect(); k.classList.add('pula'); } }); }, 9000);
-fraseT = setInterval(() => { if (document.hidden || raiva || sequestro || !ME || document.querySelector('.mascot.dorme') || !$('inicio').classList.contains('ativa')) return; fala(Math.random() < 0.4 ? sorteia(F_PIADAS) : sorteia(contexto())); }, 22000);
 // acenar e passear
 function acenar(k, frase) { if (!k || raiva || sequestro) return; k.classList.remove('acena'); void k.getBoundingClientRect(); k.classList.add('acena'); setTimeout(() => k.classList.remove('acena'), 1900); if (frase) fala(frase); }
 function passear() {
@@ -801,6 +809,295 @@ function passear() {
   fala(sorteia(['Vou dar uma voltinha pra conferir as prateleiras 🚶‍♀️', 'Ronda do estoque! Tudo em ordem por aqui? 👀', 'Esticando as pernas… contar parafuso cansa 😮‍💨']));
   setTimeout(() => { sl.classList.remove('anda'); k.classList.remove('passos'); acenar(k, sorteia(['Voltei! Tudo certo por lá ✅', `Oi de novo, ${nomeCurto()}! 👋`])); }, 6200);
 }
-setInterval(() => { if (document.hidden || raiva || sequestro) return; const k = $('mslot') && $('mslot').querySelector('.mascot'); const r = Math.random(); if (r < 0.35) passear(); else if (r < 0.6) acenar(k); }, 15000);
 relogios();
+// ---------- Komoi: repertório (ação + fala). Fala em lista = conversa em partes ----------
+const REP_PIADAS = [
+'Por que o parafuso foi ao psicólogo? Ele vivia se sentindo apertado 🔩😅',
+'O estoque e eu temos algo em comum: a gente nunca sabe o que tem no fundo da caixa 📦',
+'Sabe qual é o material mais organizado? O que ainda não chegou 😌',
+'Contei as ONUs três vezes. Deu três números diferentes. Vou chamar de “estimativa” 🤓',
+'Fibra óptica é igual fofoca: passa rapidinho de um lado pro outro 💨',
+'Se o cabo enrolar, a culpa não é minha, eu só guardo 🙈',
+'Por que a caixa de emenda é tão calma? Porque ela sabe resolver as conexões 😎',
+'Inventário é tipo dieta: todo mundo promete que começa na segunda 📋',
+'O splitter é o único que divide as coisas sem brigar 🤝',
+'Uma vez um rolo de cabo sumiu. Até hoje dizem que ele foi “dar uma volta” 🌀',
+'Tô pensando em pedir férias. Mas aí quem vai contar os parafusos? 🤔',
+'A bateria do estoque nunca reclama de cansaço. Ela só descarrega 🔋😴',
+'Material sem contagem é igual gato: existe, mas ninguém sabe onde 🐈',
+'Eu não sou bagunceira, eu só tenho um sistema de organização avançado 😏',
+'Piada de estoque: entrou 10, saiu 12. Ninguém riu, todo mundo foi conferir 😬',
+'Por que o técnico levou escada pro estoque? Pra alcançar o próximo nível 🪜',
+'Meu hobby? Ver o número do “Para repor” diminuir. Muito relaxante 🧘',
+'O que o roteador disse pro modem? “A gente tem uma conexão especial” 📶',
+'Qual é o animal favorito do estoquista? O porco-espinho… de tanto parafuso 🦔',
+'Por que a ONU não vai à praia? Porque ela tem medo de perder o sinal 🏖️📶',
+'O cabo de rede foi ao médico. Diagnóstico: problema de conexão 🩺',
+'Sabe por que a prateleira é sábia? Porque ela carrega muito conhecimento 📚',
+'O alicate e a chave de fenda brigaram. Ficou tudo apertado e torto 🔧',
+'Por que o rolo de fibra é tão pacífico? Ele sempre leva tudo na luz 💡',
+'Fui guardar um conector e ele disse: “Me deixa, eu já tô adaptado” 🔌',
+'Qual o esporte preferido do estoque? Levantamento de caixa 🏋️',
+'O fornecedor prometeu entregar ontem. Ele vive no futuro 🕰️',
+'A etiqueta saiu do material. Agora ele tá em crise de identidade 🏷️😶',
+'Por que o splitter é tão popular? Porque ele sempre tem uma saída pra todo mundo 🔀',
+'Contar estoque é fácil. Difícil é contar de novo e dar o mesmo número 🤭',
+'O que a caixa vazia disse? “Sinto que falta algo em mim” 📦🥲',
+'O suporte de ONU é tipo amigo de verdade: sempre segura a barra 💪',
+'Planilha sem macro é igual café sem açúcar: funciona, mas é triste ☕',
+'O parafuso M10 e o M12 não se falam. Diferença de tamanho, sabe como é 🔩',
+'Por que o técnico dorme tranquilo? Porque ele tem tudo sob controle… remoto 📺',
+'Se organização desse dinheiro, a estante 3 já era milionária 💰',
+'O cabo drop pediu demissão. Disse que vivia sendo deixado cair 😢',
+'Tenho uma piada de fibra óptica, mas você ia ficar sem sinal pra entender 📡',
+'O mínimo de estoque é tipo despertador: ninguém liga até tocar ⏰',
+'A ferramenta mais otimista do estoque? A trena. Ela sempre vai mais longe 📏',
+'Por que o roteador foi à festa? Porque ele adora distribuir sinal 🎉',
+'Tentei organizar os conectores por cor. Agora eu sei que existem 47 tons de cinza 🎨',
+'Qual é o lugar preferido do cabo? A bobina. É o cantinho dele 🧶',
+'A ONU com defeito disse: “Eu não tô quebrada, tô só em modo descanso” 😴',
+'Por que a caixa de papelão não guarda segredo? Ela é muito aberta 📦',
+'Estoque bom é igual piada boa: tem que ter na hora certa ⏱️',
+'O fornecedor mandou 99 parafusos numa caixa de 100. Faltou um pra completar a piada 🔩',
+'Eu e o histórico temos uma coisa em comum: a gente lembra de tudo 🧠',
+'O que o rack disse pro switch? “Fica aí que eu te seguro” 🗄️',
+'Por que a fita isolante é tão tímida? Ela vive se enrolando 🫣',
+'Por que o estoquista é ótimo em matemática? Vive somando entrada e tirando saída ➕➖',
+'O material mais dramático do estoque? A caixa “frágil”. Tudo é motivo pra chorar 📦😭',
+'Uma ONU entrou num bar… e ficou procurando a rede 📶🍹',
+'Minha estante favorita? Todas. Mas não conta pra Estante 8 que ela é a mais bonita 🤫',
+'Quando a gente acha um material perdido, é igual achar dinheiro no bolso da calça 💸',
+'Sabe por que o cabo nunca perde a discussão? Ele tem sempre um ponto de conexão 🔗',
+'O modem pediu aumento. Disse que trabalha 24 horas sem pausa 📈',
+'Por que o técnico levou um lápis pro estoque? Pra fazer um rascunho do inventário ✏️',
+'Eu ia contar uma piada de parafuso, mas ela é muito rosqueada 🔩',
+'Por que a prateleira 6 é a mais tranquila? Porque ela fica no alto de tudo 🏔️'];
+const REP_ACOES = [
+['danca', 'Dancinha da organização! 💃📦'], ['danca', 'Quando o estoque fecha certinho eu faço isso 🎶'], ['danca', 'Tudo no lugar? Então bora comemorar! 🕺'],
+['espreguica', 'Aaah… contar parafuso cansa as costas 😮‍💨'], ['espreguica', 'Alongamento do estoquista! Um, dois… 🙆‍♀️'], ['espreguica', 'Tô sentada há muito tempo… quer dizer, de pé 🧍‍♀️'],
+['gira', 'Weeee! 🌀'], ['gira', 'Confere aí: tô inteira? Nenhum parafuso caiu? 😵‍💫'], ['gira', 'Treinando pra quando o estoque estiver zerado de pendências ✨'],
+['pensa', 'Hmm… onde foi que eu guardei aquela caixa? 🤔'], ['pensa', 'Será que o mínimo de 20 tá bom pra tudo? 🤔'], ['pensa', 'Tô pensando num jeito de deixar o estoque ainda mais organizado 💭'], ['pensa', 'Se uma caixa cai no estoque e ninguém vê, ela entra no inventário? 🧐'],
+['susto', 'Ai! Achei que um rolo de cabo tinha caído! 😳'], ['susto', 'Que barulho foi esse?! Ah… era só a impressora 🖨️😅'], ['susto', 'Opa! Pensei que era o gerente 👀'],
+['olha', 'Tô de olho em tudo, viu? 👀'], ['olha', 'Fazendo a ronda com os olhos… 🔍'], ['olha', 'Tudo quieto por aqui… quieto demais 🕵️‍♀️'],
+['acena', 'Oi! Ainda tô aqui 👋'], ['acena', 'Psiu! Lembra de mim? 👋😊'], ['acena', 'Tchauzinho pra quem tá passando! 👋'],
+['anda', 'Vou dar uma voltinha pra conferir as prateleiras 🚶‍♀️'], ['anda', 'Ronda do estoque! Tudo em ordem por aqui? 👀'], ['anda', 'Esticando as pernas… 🚶‍♀️'],
+['pula', 'Hop! 🐰'], ['pula', 'Pulinho de energia! ⚡'], ['pula', 'Ânimo! O estoque não se organiza sozinho 💪'],
+['cochila', 'Só vou fechar os olhos um segundinho… 😴'], ['cochila', 'Zzz… caixa de emenda… zzz… 💤'],
+['feliz', 'Hoje tô feliz! Nenhuma caixa caiu na minha cabeça 😄'], ['feliz', 'Gosto quando tudo tá no lugar certinho 😊'], ['feliz', 'Sabe o que eu amo? Etiqueta nova 🏷️✨'],
+['pre', 'Será que alguém esqueceu de lançar alguma saída? 😟'], ['pre', 'Tô com a sensação de que falta um parafuso… 😟🔩'],
+['danca', 'Sexta-feira mental ativada! 🎉'], ['gira', 'Rodando igual bobina de cabo! 🧶'], ['espreguica', 'Pausa de 5 segundos. Pronto, voltei! ⏱️'],
+['pensa', 'Será que dá pra organizar os parafusos por tamanho E por cor? 🤯'], ['olha', 'Estante 1… ok. Estante 2… ok. Estante 3… hmm 🤔'],
+['acena', 'Oi, oi! Precisando de alguma coisa? 🙋‍♀️'], ['pula', 'Pronta pra mais um dia de estoque! 🙌'], ['feliz', 'Tô orgulhosa desse estoque, viu? 🥹'],
+['susto', 'Eita! Quase esqueci de piscar 😳'], ['danca', 'Música de fundo do estoque: o barulho da fita adesiva 🎵'],
+['pensa', 'Se eu fosse um material, eu seria uma caixa de emenda. Sei juntar as pessoas 💭'], ['olha', 'Alguém viu o alicate? Ele vive sumindo 🔎'],
+['espreguica', 'Ufa! Depois de carregar tanta caixa… 💪'], ['gira', 'Testando o equilíbrio do estoque ⚖️'], ['cochila', 'Modo economia de energia… 🔋💤'],
+['danca', 'Passinho do inventário: um pra frente, dois pra conferir 🕺'], ['pensa', 'Será que existe parafuso M11? Nunca vi um 🤔🔩'], ['olha', 'Cadê todo mundo? Tô sozinha aqui com as caixas 📦👀'],
+['susto', 'Ops! Achei que tinha visto uma caixa sem etiqueta! 😱'], ['feliz', 'Hoje o estoque tá cheiroso de papelão novo 📦😊'], ['espreguica', 'Bocejo de estoquista… 🥱'],
+['gira', 'Giro de comemoração: lançamento sem erro! 🌟'], ['acena', 'Bem-vindo de volta ao estoque! 👋'], ['pula', 'Pulo de alegria pelo estoque em dia! 🎈'],
+['pensa', 'Se eu fosse organizar o mundo, começava pelos cabos 🌍🧶'], ['cochila', 'Cinco minutinhos… só cinco… 😪'], ['danca', 'Dancinha do “tudo acima do mínimo”! 🎶'],
+['olha', 'Prateleira 1, prateleira 2… tudo nos conformes ✅'], ['feliz', 'Você sabia que eu gosto de trabalhar com você? 😊'], ['pre', 'Sinto que uma caixa vai cair… só sinto 😬'],
+['susto', 'AH! Ah… era só uma sombra 😅'], ['gira', 'Rodopio estratégico! 💫'], ['pensa', 'Quantas caixas cabem numa estante? Depende do tamanho da vontade 🤭']];
+const REP_CONVERSAS = [
+['Sabe o que eu fiz hoje?', 'Contei todas as caixas do Barracão.', 'Duas vezes.', 'Deu números diferentes 😅'],
+['Ei, posso te contar um segredo?', 'Eu tenho uma prateleira favorita…', 'Mas não vou dizer qual, senão as outras ficam com ciúme 🤫'],
+['Sabe qual é o meu sonho?', 'Um estoque com tudo acima do mínimo…', 'E nenhuma caixa sem etiqueta ✨'],
+['Ontem um parafuso rolou pra baixo da estante.', 'Fui buscar…', 'Achei mais três que tavam sumidos 🔩🔩🔩'],
+['Você sabia que eu conheço todos os materiais pelo nome?', 'Bom… quase todos.', 'Aquele “SUPORTE DIELÉTRICO/ATN” ainda me confunde 😵'],
+['Às vezes eu converso com as caixas.', 'Elas nunca respondem…', 'Mas são ótimas ouvintes 📦👂'],
+['Pergunta séria:', 'Por que o cabo sempre se enrola sozinho na gaveta?', 'É magia? É física? Ninguém sabe 🌀'],
+['Uma vez o gerente pediu uma lista.', 'Eu mandei a lista.', 'Ele pediu outra lista.', 'Desde então eu faço listas por hobby 📋'],
+['Fiz as contas aqui:', 'Se cada um lançar suas saídas…', 'O estoque fica certinho!', 'Matemática bonita, né? 🧮'],
+['Sabe quando a gente procura algo por meia hora…', 'E tava bem na nossa frente?', 'Pois é. Por isso eu fiz o mapa das estantes 🗺️'],
+['Tava pensando…', 'Se a planilha e o site conversam…', 'Então eu sou tipo a tradutora deles? 🤓'],
+['Quer saber como eu fico calma?', 'Respiro fundo…', 'Conto até 20…', 'Que é o estoque mínimo 😌'],
+['Alguém já te disse que você é organizado?', 'Não?', 'Então eu digo: continua lançando tudo certinho 👏'],
+['Fui olhar a Estante 8 hoje.', 'Ela tava toda arrumadinha.', 'Fiquei até emocionada 🥹'],
+['Pergunta de estoquista:', 'Caixa vazia conta no inventário?', '…', 'Tô perguntando pra um amigo 👀'],
+['Sabe o que é mais difícil no meu trabalho?', 'Não é contar.', 'É lembrar se eu já contei 🤭'],
+['Hoje eu aprendi uma coisa:', 'Etiqueta bem colada evita 90% dos problemas.', 'Os outros 10% são parafuso caindo 🔩'],
+['Eu tenho uma teoria.', 'Os materiais se mexem de noite.', 'Por isso ninguém acha nada de manhã 🌙👀'],
+['Quando eu crescer…', 'Quero ser um sistema de estoque completo!', 'Ah, espera… eu já sou 😎'],
+['Psiu!', 'Já conferiu a lista de repor hoje?', 'Tem coisa pedindo atenção lá 🛒'],
+['Você gosta de piada?', 'Eu tenho um monte.', 'Clica no meu balão que eu conto uma 😄'],
+['Me disseram que eu falo demais.', 'Mas aí eu conto uma piada…', 'E todo mundo esquece 😌'],
+['Imagina um estoque sem bagunça…', 'Sem material perdido…', 'Sem caixa sem etiqueta…', 'Pois é, é isso que a gente tá construindo 💪'],
+['Sabia que dá pra transferir material entre locais?', 'Uma operação só.', 'Sai de um lugar e entra no outro, sem perder nada 🔀'],
+['Fui ver o histórico hoje.', 'Tem tanta coisa lançada…', 'Fico feliz quando vejo tudo registrado 📜'],
+['Eu queria um café.', 'Mas eu sou um desenho.', 'Então vou só imaginar o cheirinho ☕✨'],
+['Se você precisar de mim…', 'É só olhar pra cá.', 'Eu tô sempre de olho no estoque 👀'],
+['Teve um dia que a internet caiu.', 'Fiquei sem saber o que fazer.', 'Contei parafuso no escuro 🔦😅'],
+['Conselho da Komoi:', 'Lançou saída?', 'Confere se o material e a quantidade estão certos.', 'Prevenir é melhor que recontar 🧠'],
+['Vou te contar uma história.', 'Era uma vez uma ONU perdida…', 'Até que alguém lançou a transferência certinha.', 'E ela viveu feliz no lugar certo. Fim 📖'],
+['Sabe o que me deixa preocupada?', 'Material sem contagem.', 'Fico imaginando se ele tá bem 🥺'],
+['Oi de novo!', 'Só passando pra lembrar…', 'Que você tá mandando bem 💪✨'],
+['Tava organizando as categorias…', 'E percebi que “Outros” tem coisa demais.', 'Outros é tipo gaveta de bagunça, né? 🙈'],
+['Já reparou?', 'Quando o estoque tá certinho…', 'O dia passa mais leve 😌'],
+['Eu tentei fazer uma pirâmide de caixas.', 'Deu certo.', 'Até eu espirrar 🤧📦'],
+['Pergunta rápida:', 'Qual é o material que mais sai?', 'Dá pra ver em Relatórios, aba “O que mais saiu” 📊'],
+['Quer uma dica?', 'No mapa, clica numa prateleira…', 'E eu mostro tudo que tem nela 🗺️'],
+['Eu sei contar até 1000.', 'Mas prefiro quando o estoque não precisa 😅'],
+['Hoje o dia tá produtivo!', 'Pelo menos na minha cabeça.', 'Que é onde eu organizo tudo 🧠📦'],
+['Às vezes eu fico pensando…', 'Qual será a próxima estante que vão criar?', 'Estante 9? Estante 10? Mal posso esperar! 🤩']];
+const REP_DICAS = [
+'Dica: na aba Movimentar dá pra lançar entrada, saída e transferência num lugar só ⇄',
+'Dica: o botão “Copiar para a planilha” do Histórico leva tudo pro Excel 📋',
+'Dica: em Relatórios, cada quadro tem um botão “Copiar” pro Excel 📊',
+'Dica: errou o nome de um material? “Corrigir cadastro” resolve e fica registrado ✏️',
+'Dica: em Configuração do estoque dá pra criar estantes e categorias novas 🗄️',
+'Dica: a busca acha pelo nome, categoria, estante e até situação 🔍',
+'Dica: clica nos números do resumo pra ver só aqueles materiais 🔢',
+'Dica: transferência errada? Dá pra estornar e volta tudo ao normal ↩️',
+'Dica: o mapa mostra quantos materiais tem em cada prateleira 🗺️',
+'Dica: a lista de Repor pode ser mandada pro gerente pelo WhatsApp 📲',
+'Dica: em Conferência de contagem aparece o que não é contado há mais de 30 dias 🗓️',
+'Dica: aperta Ctrl+F5 se o site parecer desatualizado 🔄',
+'Dica: o relatório “Movimentações por pessoa” mostra quem lançou o quê 👥',
+'Dica: material novo no destino? A transferência cria ele sozinha 📦',
+'Dica: na planilha, a aba Importar traz tudo que foi lançado no site 📥',
+'Dica: o mapa do Excel cresce sozinho quando você cria uma estante nova 🧩',
+'Dica: escolhe o período nos Relatórios pra ver a semana, o mês ou o ano 📅',
+'Dica: dá pra imprimir os relatórios direto do site 🖨️',
+'Dica: o Histórico pode ser filtrado por tipo, pessoa e período 🔎',
+'Dica: se o material está “sem contagem”, a administração precisa contar antes de movimentar 📏'];
+function repContexto() {
+  const d = new Date(), h = d.getHours(), dia = d.getDay(), n = nomeCurto(), L = [];
+  const rep = MAT.filter(i => status(i).k === 'rep'), sc = MAT.filter(i => num(i.atual) === null);
+  const hoje = new Date(); hoje.setHours(0, 0, 0, 0); const mh = MOVS.filter(m => m.ts >= hoje.getTime() && !m.ep);
+  if (h < 9) L.push(['espreguica', `Cedinho, hein ${n}! Já tô acordada também ☀️`]);
+  if (h >= 11 && h < 13) L.push(['pensa', 'Tá chegando a hora do almoço… o estômago já tá fazendo inventário 🍽️']);
+  if (h >= 13 && h < 15) L.push(['cochila', 'Depois do almoço bate aquela preguiça… 😪']);
+  if (h >= 17 && h < 19) L.push(['acena', `Fim de expediente chegando! Lançou tudo, ${n}? 🌇`]);
+  if (h >= 19) L.push(['pre', `Ainda trabalhando, ${n}? Não esquece de descansar 🌙`]);
+  if (dia === 1) L.push(['espreguica', 'Segunda-feira! Bora começar a semana com o estoque em dia 💪']);
+  if (dia === 5) L.push(['danca', 'Sextou! Mas antes, confere a lista de repor 😉🎉']);
+  if (dia === 0 || dia === 6) L.push(['pensa', `Trabalhando no fim de semana, ${n}? Que dedicação! 🏅`]);
+  if (d.getDate() >= 27) L.push(['pre', 'Fim de mês chegando… hora de conferir as contagens 📋']);
+  if (rep.length) { const x = sorteia(rep); L.push(['pre', `O ${x.n} tá com ${fmt(x.atual)} ${x.u}. O mínimo é ${fmt(minimo(x))}… 😟`], ['olha', `Tem ${rep.length} ${rep.length === 1 ? 'item' : 'itens'} na lista de repor. Já viu? 🛒`], ['pre', `Se o ${x.n} acabar, a culpa vai ser de quem? 👀`]); }
+  else L.push(['danca', 'Nada pra repor! Hoje eu mereço um aumento 😌💃']);
+  if (sc.length) { const x = sorteia(sc); L.push(['pensa', `O ${x.n} ainda tá sem contagem… será que alguém conta ele hoje? 🥺`]); }
+  if (mh.length) { const u = mh[0]; L.push(['feliz', `Já foram ${mh.length} ${mh.length === 1 ? 'movimentação' : 'movimentações'} hoje. A última foi ${u.n} 📝`]); }
+  else L.push(['pensa', 'Nenhuma movimentação hoje ainda. Tá tudo parado ou alguém esqueceu de lançar? 🤨']);
+  L.push(['olha', `Temos ${MAT.length} materiais cadastrados. Conheço cada um 😌`]);
+  return L;
+}
+// sorteio sem repetir até passar por todos
+let BOLSA = [];
+function proximaCena() {
+  if (!BOLSA.length) {
+    BOLSA = [...REP_PIADAS.map(t => ['piada', t]), ...REP_ACOES, ...REP_CONVERSAS.map(c => ['conversa', c]), ...REP_DICAS.map(t => ['pensa', t])];
+    for (let i = BOLSA.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [BOLSA[i], BOLSA[j]] = [BOLSA[j], BOLSA[i]]; }
+  }
+  return Math.random() < 0.22 ? sorteia(repContexto()) : BOLSA.pop();
+}
+
+// motor: uma cena por vez, a cada ~12 s, só na tela inicial
+let cenaRodando = false;
+function boca(k, tipo, ms) { expr(k, tipo); setTimeout(() => { if (!raiva && !sequestro) expr(k, PREOC ? 'pre' : 'ok'); }, ms); }
+function acao(k, a) {
+  if (a === 'pensa') brainSet('thinking', 3200);
+  else if (a === 'pre') brainSet('alert', 2600);
+  else if (a === 'feliz' || a === 'danca') brainSet('happy', 2200);
+  else if (a === 'anda') brainSet('working', 1800);
+  const tmp = (c, ms) => corpoAnim(k, c, ms);
+  if (a === 'danca') { tmp('danca', 2600); boca(k, 'feliz', 2600); }
+  else if (a === 'espreguica') { tmp('espreguica', 2200); boca(k, 'o', 2200); }
+  else if (a === 'gira') { tmp('gira', 1100); boca(k, 'feliz', 1500); }
+  else if (a === 'pensa') { tmp('pensa', 3200); boca(k, 'o', 3200); }
+  else if (a === 'susto') { tmp('susto', 900); boca(k, 'o', 1800); }
+  else if (a === 'olha') { const x0 = alvoX, y0 = alvoY; alvoX = 0; alvoY = innerHeight * 0.4; olhar(); setTimeout(() => { alvoX = innerWidth; olhar(); }, 1100); setTimeout(() => { alvoX = x0; alvoY = y0; olhar(); }, 2300); }
+  else if (a === 'cochila') { k.classList.add('dorme'); setTimeout(() => { k.classList.remove('dorme'); }, 3600); }
+  else if (a === 'feliz') { boca(k, 'feliz', 3000); tmp('pula', 700); }
+  else if (a === 'pre') { boca(k, 'pre', 3200); }
+  else if (a === 'acena') acenar(k);
+  else if (a === 'anda') passear();
+  else if (a === 'pula' || a === 'piada') tmp('pula', 700);
+}
+function cena() {
+  const k = $('mslot') && $('mslot').querySelector('.mascot');
+  if (!k || cenaRodando || raiva || sequestro || document.hidden || !ME || k.classList.contains('dorme') || !$('inicio').classList.contains('ativa')) return;
+  const [a, t] = proximaCena();
+  if (a === 'conversa') {
+    cenaRodando = true; acenar(k);
+    t.forEach((linha, i) => setTimeout(() => { if (raiva || sequestro) return; fala(linha); if (i) acao(k, i === t.length - 1 ? 'pula' : 'pensa'); if (i === t.length - 1) setTimeout(() => cenaRodando = false, 2500); }, i * 3200));
+    return;
+  }
+  if (a === 'anda') { passear(); return; }
+  acao(k, a); fala(t);
+}
+setInterval(cena, 12000);
+
+// ================= Komoi Brain 1.0: regras locais (nenhum dado sai do site) =================
+const CORPO = ['pula', 'treme', 'danca', 'gira', 'susto', 'espreguica', 'comemora'];
+function corpoAnim(k, c, ms) { if (!k) return; CORPO.forEach(x => k.classList.remove(x)); void k.getBoundingClientRect(); k.classList.add(c); setTimeout(() => k.classList.remove(c), ms); }
+const komois = () => [...document.querySelectorAll('.mascot')].filter(k => k.getBoundingClientRect().width);
+function confete(k) {
+  if (!k || MOV_RED) return; const r = k.getBoundingClientRect(), cores = ['#e98400', '#ffb347', '#ffffff', '#21a66b', '#2f6fb0'];
+  for (let i = 0; i < 18; i++) {
+    const c = document.createElement('i'); c.className = 'confete'; c.style.background = cores[i % cores.length];
+    c.style.left = (r.left + r.width / 2) + 'px'; c.style.top = (r.top + r.height * 0.3) + 'px'; document.body.appendChild(c);
+    const ang = Math.random() * Math.PI * 2, dist = 50 + Math.random() * 70;
+    c.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: `translate(${Math.cos(ang) * dist}px, ${Math.sin(ang) * dist - 40}px) rotate(${Math.random() * 540}deg)`, opacity: 1, offset: 0.6 }, { transform: `translate(${Math.cos(ang) * dist * 1.1}px, ${Math.sin(ang) * dist + 30}px) rotate(${Math.random() * 720}deg)`, opacity: 0 }], { duration: 1100 + Math.random() * 400, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => c.remove();
+  }
+}
+function reagir(estado, frase, anim, ms = 3000) {
+  if (!ME || raiva || sequestro) return;
+  komois().forEach(k => {
+    k.classList.remove('dorme', 'curiosa');
+    if (estado === 'happy') { expr(k, 'feliz'); corpoAnim(k, anim || 'comemora', 1000); confete(k); }
+    else if (estado === 'alert') { expr(k, 'pre'); corpoAnim(k, anim || 'susto', 900); }
+    else if (estado === 'thinking') { expr(k, 'o'); if (anim) corpoAnim(k, anim, 1000); }
+    else if (estado === 'serio') { expr(k, 'serio'); }
+    else if (anim) corpoAnim(k, anim, 900);
+    clearTimeout(k._volta); k._volta = setTimeout(() => { if (!raiva && !sequestro) expr(k, PREOC ? 'pre' : 'ok'); }, ms);
+  });
+  brainSet(estado === 'serio' ? 'working' : estado === 'ok' ? 'ocioso' : estado, ms);
+  if (frase) fala(frase);
+}
+const pegaNome = t => { const i = t.lastIndexOf(' · '); return i >= 0 ? t.slice(i + 3).trim() : ''; };
+let brainPend = null;
+function brainToast(t, err) {
+  if (/^(Lançado: \+|Entrada \+)/.test(t)) reagir('happy', sorteia(['Entrada registrada! Estoque crescendo 📦✨', 'Chegou material! Eu amo dia de entrada 🎉', 'Anotadinho! O histórico agradece 📋', 'Isso! Estoque lançado é estoque feliz 📦💛']));
+  else if (/^(Lançado: −|Saída −)/.test(t)) { brainPend = pegaNome(t); reagir('ok', sorteia(['Saída anotada ✍️ Vou ver como ficou o saldo…', 'Registrado! Deixa eu conferir o saldo… 🔍']), 'pula', 2200); }
+  else if (/^Transferido/.test(t)) reagir('happy', sorteia(['Transferência feita! Saiu de um lugar e entrou no outro, sem perder nada 🔀', 'Mudança de endereço concluída! 🚚📦']), 'gira');
+  else if (/^Cadastro corrigido/.test(t)) reagir('happy', 'Cadastro corrigido e registrado no histórico de correções 📝');
+  else if (/^Configuração do estoque salva/.test(t)) reagir('happy', 'Configuração salva! Atualizei as listas e o mapa 🧩');
+  else if (/^Importação concluída/.test(t)) reagir('happy', 'Importei tudo da planilha! Excel e site conversando direitinho 🤝');
+  else if (/estornad/.test(t)) reagir('thinking', 'Estornado. Voltei tudo como estava ↩️');
+  else if (/^Entrou na lista de compras/.test(t)) reagir('thinking', 'Coloquei na lista de compras. Depois é só mandar pro gerente 🛒');
+  else if (/^Material excluído/.test(t)) reagir('serio', 'Material excluído. Fica registrado quem fez 🧐');
+  else if (err && !/^Nada para copiar/.test(t)) reagir('alert', 'Opa, deu um problema: ' + t.slice(0, 80));
+}
+// depois que os dados recarregam: confere se a saída deixou algo abaixo do mínimo
+function brainDepois() {
+  if (!brainPend) return; const nome = brainPend; brainPend = null;
+  const it = MAT.find(m => m.n === nome && status(m).k === 'rep');
+  if (it) setTimeout(() => reagir('alert', `Ih! ${it.n} ficou com ${fmt(it.atual)} ${it.u}, abaixo do mínimo (${fmt(minimo(it))}). Já tá na lista de Repor 🛒`, 'susto', 4500), 1600);
+}
+// erros de formulário: saída maior que o saldo, campos faltando
+const ERRS_OBS = ['mvErr', 'mErr', 'tErr', 'edErr', 'lMsg'];
+ERRS_OBS.forEach(id => { const el = $(id); if (!el) return; new MutationObserver(() => {
+  const t = el.textContent.trim(); if (!t || el.classList.contains('ok') || /ainda não salvas/.test(t)) return;
+  const m = t.match(/maior que o estoque[^(]*\(([^)]+)\)/i);
+  if (m) reagir('alert', `Calma! Só tem ${m[1]}. Não dá pra tirar mais do que tem 😟`, 'susto', 4000);
+  else if (/sem contagem/.test(t)) reagir('alert', 'Esse material ainda não foi contado. Pede pra administração contar primeiro 📏');
+  else reagir('thinking', 'Hmm, faltou uma coisinha: ' + t.slice(0, 90));
+}).observe(el, { childList: true, characterData: true, subtree: true }); });
+// busca sem resultado: dá uma dica
+let buscaVaziaT = 0;
+function brainBusca(q, n) { clearTimeout(buscaVaziaT); if (!q || n) return; buscaVaziaT = setTimeout(() => reagir('thinking', `Não achei “${q.slice(0, 30)}”. Tenta só um pedaço do nome, ou procura pela categoria ou estante 💡`, 'pensa', 4000), 900); }
+// cada tela tem um comportamento
+let paginaAnt = '';
+function brainPagina(id) {
+  if (!ME || id === paginaAnt) return; paginaAnt = id;
+  const rep = MAT.filter(i => status(i).k === 'rep').sort((a, b) => (a.atual - minimo(a)) - (b.atual - minimo(b)));
+  setTimeout(() => {
+    if (id === 'buscar') reagir('thinking', sorteia(['Procurando alguma coisa? Digita o nome que eu ajudo 🔍', 'Dica: dá pra filtrar por categoria e por situação 🔎']));
+    else if (id === 'movimentar') reagir('serio', sorteia(['Modo lançamento! Confere o material e a quantidade antes de confirmar 📝', 'Bora lançar! Eu fico de olho no saldo 👀']));
+    else if (id === 'mapa') reagir('thinking', 'Clica numa prateleira que eu mostro tudo que tem nela 🗺️');
+    else if (id === 'repor') { if (rep.length) { const x = rep[0]; reagir('alert', `Tem ${rep.length} ${rep.length === 1 ? 'item' : 'itens'} abaixo do mínimo. O mais urgente é ${x.n}: só ${fmt(x.atual)} ${x.u} 🛒`, 'susto', 5000); } else reagir('happy', 'Nada pra repor! Tudo acima do mínimo 🎉'); }
+    else if (id === 'historico') { const u = MOVS.find(m => !m.ep && !(m.g && m.tipo === 'Entrada')); reagir('thinking', u ? `Último lançamento: ${u.n}, por ${quem(u.uid)} 📜` : 'Ainda não tem nada no histórico 📜'); }
+    else if (id === 'relatorios') reagir('thinking', 'Quer mandar pro gerente? Cada quadro tem um botão “Copiar” pro Excel 📊');
+    else if (id === 'admin') reagir('serio', 'Área da administração. Aqui eu fico séria: confere tudo antes de salvar 🧐', null, 4500);
+  }, 350);
+}
 })();
