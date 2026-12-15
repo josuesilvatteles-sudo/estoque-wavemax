@@ -509,3 +509,17 @@ button,.btn,.card,.box,.pr,.nav button,.tile{transition:transform .22s cubic-bez
 .mainc>main.wrap{margin:0 auto auto;padding-bottom:130px}
 .dock{bottom:22px}
 .dock .mslot.mini{overflow:visible;padding-bottom:4px}
+/* Colar lista */
+.lsep{margin-bottom:16px;border:2px dashed color-mix(in srgb,var(--or) 45%,transparent)}
+.lsep textarea{width:100%;resize:vertical;min-height:110px;margin:8px 0}
+.lscat{margin:16px 0 6px;font-size:14px;color:var(--or);display:flex;gap:8px;align-items:center}
+.lsi{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--bg);margin-bottom:6px}
+.lsi small{display:block;color:var(--mut);font-size:13px;margin-top:2px}
+.lsi .lso{font-style:italic;opacity:.8}
+.lsi .pill{font-size:12px;font-weight:700;background:var(--orl);color:var(--or);border-radius:999px;padding:2px 8px;margin-left:6px;white-space:nowrap}
+.lsi .tag{white-space:nowrap}
+.lssel{margin-top:6px;max-width:100%;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.lsacao{margin-top:14px;padding:14px;border-radius:14px;background:var(--orl)}
+.lsacao h4{margin:0 0 8px;color:var(--or)}
+.lsacao .small b{color:var(--ink)}
+#lsMsg{line-height:1.5}

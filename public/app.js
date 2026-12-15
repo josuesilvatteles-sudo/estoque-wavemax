@@ -1100,4 +1100,172 @@ function brainPagina(id) {
     else if (id === 'admin') reagir('serio', 'Área da administração. Aqui eu fico séria: confere tudo antes de salvar 🧐', null, 4500);
   }, 350);
 }
+
+// ---------- Colar lista: a Komoi separa (tudo local, sem IA externa) ----------
+const LS_UNID = { saco: 'Sacos', sacos: 'Sacos', sc: 'Sacos', caixa: 'Caixas', caixas: 'Caixas', cx: 'Caixas', cxs: 'Caixas', un: 'Unidades', und: 'Unidades', unid: 'Unidades', unidade: 'Unidades', unidades: 'Unidades', pc: 'Peças', pcs: 'Peças', peca: 'Peças', pecas: 'Peças', metro: 'Metros', metros: 'Metros', mt: 'Metros', mts: 'Metros', m: 'Metros', rolo: 'Rolos', rolos: 'Rolos', bobina: 'Bobinas', bobinas: 'Bobinas', pacote: 'Pacotes', pacotes: 'Pacotes', pct: 'Pacotes', maco: 'Maços', macos: 'Maços' };
+const LS_UN_RE = Object.keys(LS_UNID).sort((a, b) => b.length - a.length).join('|');
+const LS_STOP = new Set(['de', 'da', 'do', 'das', 'dos', 'para', 'pra', 'com', 'e', 'a', 'o', 'as', 'os', 'em', 'no', 'na', 'falta', 'faltando', 'precisa', 'preciso', 'comprar', 'pedir', 'mais', 'tem', 'que', 'isso', 'isto', 'esses', 'estes', 'seguinte', 'seguintes', 'itens', 'item', 'materiais', 'material', 'segue', 'lista', 'ai', 'aqui']);
+const lsTok = t => norm(t).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(w => w && !LS_STOP.has(w));
+function lev(a, b) { if (a === b) return 0; const m = a.length, n = b.length; if (!m || !n) return m || n; let p = Array.from({ length: n + 1 }, (_, j) => j); for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[n]; }
+function lsSimTok(q, m) {
+  if (q === m) return 1;
+  const dq = /\d/.test(q), dm = /\d/.test(m);
+  if (dq || dm) return 0; // código com número só vale igual (M10 ≠ M12)
+  if (q.length >= 3 && m.startsWith(q)) return 0.9;
+  if (q.replace(/s$/, '') === m.replace(/s$/, '')) return 0.95;
+  if (q.length >= 4 && m.length >= 4) { const r = 1 - lev(q, m) / Math.max(q.length, m.length); if (r >= 0.75) return r * 0.9; }
+  return 0;
+}
+function lsScore(qt, nome) {
+  const mt = lsTok(nome); if (!qt.length || !mt.length) return 0;
+  if (qt.join(' ') === mt.join(' ')) return 1;
+  let soma = 0, usados = new Set();
+  qt.forEach(q => { let best = 0, bi = -1; mt.forEach((m, i) => { const v = lsSimTok(q, m); if (v > best) { best = v; bi = i; } }); soma += best; if (best > 0) usados.add(bi); });
+  let sc = 0.72 * (soma / qt.length) + 0.28 * (usados.size / mt.length);
+  const qd = qt.filter(w => /\d/.test(w)), md = mt.filter(w => /\d/.test(w));
+  qd.forEach(w => { if (!md.includes(w)) sc *= 0.45; });
+  return sc;
+}
+// separa a quantidade e a unidade do nome
+function lsLinha(bruto) {
+  let t = String(bruto).replace(/^[\s\-–—•*·>▸✓✔☐☑️\d]*[.)]\s+/, m => /\d[.)]\s/.test(m) ? '' : m).replace(/^[\s\-–—•*·>▸✓✔☐☑]+/, '').trim();
+  if (!t) return null;
+  let n = norm(t).replace(/[^a-z0-9/,.\s-]+/g, ' ').replace(/\s+/g, ' ').trim(), q = null, u = '';
+  const pega = (re, iq, iu) => { const m = n.match(re); if (!m) return false; q = parseInt(m[iq], 10); if (iu && m[iu]) u = LS_UNID[m[iu]] || ''; n = (n.slice(0, m.index) + ' ' + n.slice(m.index + m[0].length)).trim(); return true; };
+  pega(new RegExp(`(?:qtd|quant(?:idade)?)\\s*[:=]?\\s*(\\d{1,6})(?:\\s*(${LS_UN_RE})\\b)?`), 1, 2)
+    || pega(new RegExp(`^(\\d{1,6})\\s*(?:x\\s+|(${LS_UN_RE})\\b\\s*(?:de\\s+)?)?(?=[a-z])`), 1, 2)
+    || pega(new RegExp(`\\s[x-]?\\s*(\\d{1,6})\\s*(?:(${LS_UN_RE})\\b)?\\s*$`), 1, 2)
+    || pega(new RegExp(`(\\d{1,6})\\s*(${LS_UN_RE})\\b`), 1, 2)
+    || pega(/(?:^|\s)x\s*(\d{1,6})(?=\s|$)/, 1);
+  if (!u) { const m = n.match(new RegExp(`\\b(${LS_UN_RE.replace(/\|m\|/, '|')})\\b`)); if (m && m[1] !== 'm' && LS_UNID[m[1]]) { u = LS_UNID[m[1]]; n = n.replace(m[0], ' ').trim(); } }
+  n = n.replace(/\s+/g, ' ').replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, '');
+  if (!n || !/[a-z]/.test(n) || !lsTok(n).length) return null;
+  return { orig: t.slice(0, 100), nome: n, q: q > 0 ? q : null, u };
+}
+const LS_SAI = /([a-zà-ú][\wà-ú .'\/-]{1,40}?)\s+(?:levou|levaram|pegou|pegaram|retirou|retiraram|usou|usaram)\b\s*:?/i;
+const LS_PARA = /^\s*(?:saida|saída|enviado|enviar|mandar|mandado)?\s*(?:para|pra|p\/)\s+([a-zà-ú][\wà-ú .'-]{1,40}?)\s*:?\s*$/i;
+const LS_CHEGA = /\b(?:chegou|chegaram|recebemos|recebido|recebi|entrada)\b(?:\s+(?:do|da|de)\s+([a-zà-ú][\wà-ú .'-]{1,40}?))?\s*:?(?=\s|$|\d)/i;
+let LS_CAB = { tipo: '', lugar: '' };
+function lsCabecalho(txt) {
+  const cab = { tipo: '', lugar: '' };
+  const linhas = txt.replace(/\r/g, '').split('\n').map(l => {
+    let m = l.match(LS_SAI);
+    if (m) { cab.tipo = 'Saída'; cab.lugar = cab.lugar || m[1].trim().split(/\s+/).slice(-4).join(' '); return l.replace(m[0], ' '); }
+    m = l.match(LS_PARA); if (m && !/\d/.test(l)) { cab.tipo = cab.tipo || 'Saída'; cab.lugar = cab.lugar || m[1].trim(); return ''; }
+    m = l.match(LS_CHEGA); if (m) { cab.tipo = 'Entrada'; if (m[1]) cab.lugar = cab.lugar || m[1].trim(); return l.replace(m[0], ' '); }
+    return l;
+  });
+  if (cab.lugar) cab.lugar = cab.lugar.replace(/^(o|a|os|as)\s+/i, '').split(' ').map(w => w ? w[0].toUpperCase() + w.slice(1) : w).join(' ').slice(0, 60);
+  return { cab, txt: linhas.join('\n') };
+}
+function lsPartes(txt) {
+  const h = lsCabecalho(txt); LS_CAB = h.cab; txt = h.txt;
+  return txt.replace(/\r/g, '').split(/\n|;|\s\|\s|,(?!\d)/).map(x => x.trim()).filter(Boolean).slice(0, 300).map(lsLinha).filter(Boolean);
+}
+let LS = null;
+function lsSeparar() {
+  const txt = $('lsTxt').value; const linhas = lsPartes(txt);
+  if (!linhas.length) { $('lsMsg').className = 'msg err'; $('lsMsg').textContent = 'Cole pelo menos um item.'; $('lsRes').hidden = true; return; }
+  // materiais agrupados pelo nome (o mesmo material pode estar em vários lugares)
+  const grupos = new Map(); MAT.forEach(m => { const g = grupos.get(m.n) || { n: m.n, cat: m.cat || 'Outros', u: m.u, itens: [] }; g.itens.push(m); grupos.set(m.n, g); });
+  const G = [...grupos.values()];
+  const res = [];
+  linhas.forEach(l => {
+    const qt = lsTok(l.nome); const cands = G.map(g => ({ g, s: lsScore(qt, g.n) })).sort((a, b) => b.s - a.s).slice(0, 4);
+    const top = cands[0];
+    if (top && top.s >= 0.72 && !(cands[1] && cands[1].s >= 0.6 && cands[1].s > top.s - 0.1)) res.push({ ...l, g: top.g, tipo: 'ok' });
+    else if (top && top.s >= 0.4) res.push({ ...l, g: null, tipo: 'parecido', cands: cands.filter(c => c.s >= 0.3).map(c => c.g) });
+    else res.push({ ...l, g: null, tipo: 'novo' });
+  });
+  // junta pedidos repetidos do mesmo material
+  const junta = []; res.forEach(r => { const j = r.g && junta.find(x => x.g === r.g); if (j) { j.q = (j.q || 0) + (r.q || 0) || null; j.orig += ' + ' + r.orig; } else junta.push(r); });
+  LS = junta; lsDesenhar();
+  if (LS_CAB.tipo) $('lsTipo').value = LS_CAB.tipo; if (LS_CAB.lugar) $('lsLug').value = LS_CAB.lugar; lsAcaoUI();
+  const a = junta.filter(r => r.tipo === 'ok').length, b = junta.filter(r => r.tipo === 'parecido').length, c = junta.filter(r => r.tipo === 'novo').length;
+  $('lsMsg').className = 'msg ok'; $('lsMsg').textContent = `${linhas.length} ${linhas.length === 1 ? 'item lido' : 'itens lidos'}.`;
+  if (typeof reagir === 'function') reagir(b || c ? 'thinking' : 'happy', `Separei! ${a} ${a === 1 ? 'encontrado' : 'encontrados'}${b ? `, ${b} pra você conferir` : ''}${c ? `, ${c} não ${c === 1 ? 'cadastrado' : 'cadastrados'}` : ''} 📋`, b || c ? 'pensa' : 'comemora');
+}
+function lsInfo(r) {
+  const g = r.g; const tot = g.itens.reduce((t, m) => (num(m.atual) === null ? t : (t ?? 0) + m.atual), null);
+  const locais = g.itens.map(m => `${local(m)}${num(m.atual) === null ? ' (sem contagem)' : ': ' + fmt(m.atual)}`);
+  let sit, cls, falta = 0;
+  if (r.q) { if (tot === null) { sit = 'Sem contagem'; cls = 't-warn'; falta = r.q; } else if (tot >= r.q) { sit = 'Tem no estoque'; cls = 't-ok'; } else { falta = r.q - tot; sit = tot > 0 ? `Tem só ${fmt(tot)} · faltam ${fmt(falta)}` : `Zerado · comprar ${fmt(falta)}`; cls = 't-bad'; } }
+  else { const rep = g.itens.some(m => status(m).k === 'rep'); sit = tot === null ? 'Sem contagem' : rep ? 'Abaixo do mínimo' : 'Tem no estoque'; cls = tot === null ? 't-warn' : rep ? 't-bad' : 't-ok'; if (rep) falta = Math.max(0, Math.max(...g.itens.map(minimo)) - (tot || 0)); }
+  return { tot, locais, sit, cls, falta };
+}
+function lsDesenhar() {
+  const ok = LS.filter(r => r.tipo === 'ok'), par = LS.filter(r => r.tipo === 'parecido'), novo = LS.filter(r => r.tipo === 'novo');
+  const porCat = {}; ok.forEach(r => { (porCat[r.g.cat] = porCat[r.g.cat] || []).push(r); });
+  const nFalta = ok.filter(r => lsInfo(r).falta > 0).length;
+  $('lsSum').innerHTML = `<div><span>Encontrados</span><b class="g">${ok.length}</b></div><div><span>Pra comprar</span><b class="rd">${nFalta + novo.length}</b></div><div><span>Conferir</span><b>${par.length}</b></div><div><span>Não cadastrados</span><b>${novo.length}</b></div>`;
+  let h = Object.keys(porCat).sort((a, b) => a.localeCompare(b, 'pt')).map(cat => `<h4 class="lscat">${esc(cat)} <span class="small">${porCat[cat].length}</span></h4>` + porCat[cat].map(r => { const i = lsInfo(r); return `<div class="lsi"><div><b>${esc(r.g.n)}</b>${r.q ? ` <span class="pill">pediu ${fmt(r.q)} ${esc(r.u || r.g.u)}</span>` : ''}<small>${i.locais.map(esc).join(' · ')}</small><small class="lso">“${esc(r.orig)}”</small></div><span class="tag ${i.cls}">${esc(i.sit)}</span></div>`; }).join('')).join('');
+  if (par.length) h += `<h4 class="lscat">🤔 Confira estes</h4>` + par.map(r => `<div class="lsi"><div><b>“${esc(r.orig)}”</b><small>A Komoi achou parecido. Escolha o certo:</small><select class="lssel" data-i="${LS.indexOf(r)}"><option value="">— escolher —</option>${r.cands.map(g => `<option value="${esc(g.n)}">${esc(g.n)}</option>`).join('')}<option value="__novo">Nenhum desses (não cadastrado)</option></select></div><span class="tag t-warn">Conferir</span></div>`).join('');
+  if (novo.length) h += `<h4 class="lscat">🆕 Não cadastrados no estoque</h4>` + novo.map(r => `<div class="lsi"><div><b>${esc(r.nome.toUpperCase())}</b>${r.q ? ` <span class="pill">${fmt(r.q)} ${esc(r.u)}</span>` : ''}<small>Esse item não existe no cadastro. Se for material novo, a administração cadastra.</small></div><span class="tag t-bad">Não cadastrado</span></div>`).join('');
+  $('lsGrupos').innerHTML = h; $('lsRes').hidden = false; lsAcaoUI();
+}
+$('lsGrupos').addEventListener('change', e => { const s = e.target.closest('.lssel'); if (!s || !s.value) return; const r = LS[+s.dataset.i]; if (s.value === '__novo') { r.tipo = 'novo'; } else { const g = new Map(); MAT.filter(m => m.n === s.value).forEach(m => { const x = g.get(m.n) || { n: m.n, cat: m.cat || 'Outros', u: m.u, itens: [] }; x.itens.push(m); g.set(m.n, x); }); r.g = [...g.values()][0]; r.tipo = 'ok'; const j = LS.find(x => x !== r && x.tipo === 'ok' && x.g && x.g.n === r.g.n); if (j) { j.q = (j.q || 0) + (r.q || 0) || null; j.orig += ' + ' + r.orig; LS.splice(LS.indexOf(r), 1); } } lsDesenhar(); });
+$('lsOk').onclick = lsSeparar;
+$('lsLimpa').onclick = () => { $('lsTxt').value = ''; $('lsRes').hidden = true; $('lsMsg').textContent = ''; LS = null; };
+const lsHoje = () => new Date().toLocaleDateString('pt-BR');
+$('lsCpOrg').onclick = async () => {
+  if (!LS) return; const ok = LS.filter(r => r.tipo === 'ok'), porCat = {}; ok.forEach(r => { (porCat[r.g.cat] = porCat[r.g.cat] || []).push(r); });
+  let t = `LISTA ORGANIZADA (${lsHoje()})\n`;
+  Object.keys(porCat).sort((a, b) => a.localeCompare(b, 'pt')).forEach(cat => { t += `\n▸ ${cat}\n`; porCat[cat].forEach(r => { const i = lsInfo(r); t += `• ${r.g.n}${r.q ? ` — pediu ${r.q} ${r.u || r.g.u}` : ''} — ${i.sit}\n   ${i.locais.join(' · ')}\n`; }); });
+  const resto = LS.filter(r => r.tipo !== 'ok'); if (resto.length) { t += `\n▸ Não encontrados / conferir\n`; resto.forEach(r => { t += `• ${r.orig}\n`; }); }
+  toast(await copiar(t) ? 'Lista organizada copiada.' : 'Não consegui copiar.');
+};
+$('lsCpCompra').onclick = async () => {
+  if (!LS) return; const L = [];
+  LS.filter(r => r.tipo === 'ok').forEach(r => { const i = lsInfo(r); if (i.falta > 0) L.push(`• ${r.g.n}: comprar ${fmt(i.falta)} ${r.u || r.g.u}${i.tot !== null ? ` (tem ${fmt(i.tot)})` : ' (sem contagem)'}`); });
+  LS.filter(r => r.tipo === 'novo').forEach(r => L.push(`• ${r.nome.toUpperCase()}: ${r.q ? `comprar ${r.q}${r.u ? ' ' + r.u : ''}` : 'quantidade a definir'} (não cadastrado)`));
+  if (!L.length) { toast('Nada pra comprar: tem tudo no estoque 🎉'); return; }
+  const t = `Olá ${CFG.gerente || 'gerente'}, segue o pedido de compra (${lsHoje()}):\n\n${L.join('\n')}`;
+  toast(await copiar(t) ? 'Pedido de compra copiado.' : 'Não consegui copiar.');
+};
+$('lsCpXls').onclick = async () => {
+  if (!LS) return; const cab = ['Pedido', 'Material', 'Categoria', 'Locais', 'Tem', 'Pediu', 'Falta', 'Situação'];
+  const L = LS.map(r => { if (r.tipo !== 'ok') return [r.orig, '', '', '', '', r.q ?? '', r.q ?? '', r.tipo === 'novo' ? 'Não cadastrado' : 'Conferir']; const i = lsInfo(r); return [r.orig, r.g.n, r.g.cat, i.locais.join(' | '), i.tot ?? 'sem contagem', r.q ?? '', i.falta || '', i.sit]; });
+  toast(await copiar([cab].concat(L).map(l => l.map(celula).join('\t')).join('\r\n')) ? 'Copiado. Cole no Excel com Ctrl+V.' : 'Não consegui copiar.');
+};
+
+// lançar a lista inteira (saída ou entrada), um item por vez, sem passar do saldo
+function lsPlano() {
+  const tipo = $('lsTipo').value, vai = [], fica = [];
+  (LS || []).forEach(r => {
+    if (r.tipo !== 'ok') { fica.push(`${r.tipo === 'novo' ? r.nome.toUpperCase() : '“' + r.orig + '”'}: ${r.tipo === 'novo' ? 'não cadastrado' : 'confira qual é o material'}`); return; }
+    if (!r.q) { fica.push(`${r.g.n}: sem quantidade na lista`); return; }
+    const its = r.g.itens;
+    if (tipo === 'Entrada') { vai.push({ m: its[0], q: r.q, r }); return; }
+    const comSaldo = its.filter(m => num(m.atual) !== null && m.atual >= r.q).sort((a, b) => a.atual - b.atual);
+    if (comSaldo.length) vai.push({ m: comSaldo[0], q: r.q, r });
+    else if (its.every(m => num(m.atual) === null)) fica.push(`${r.g.n}: sem contagem`);
+    else { const tot = its.reduce((t, m) => t + (num(m.atual) || 0), 0); fica.push(tot >= r.q ? `${r.g.n}: está dividido em vários lugares, lance pela ficha` : `${r.g.n}: só tem ${fmt(tot)}, pediu ${fmt(r.q)}`); }
+  });
+  return { tipo, vai, fica };
+}
+function lsAcaoUI() {
+  if (!LS) return; const p = lsPlano(), ent = p.tipo === 'Entrada';
+  $('lsLugTxt').textContent = ent ? 'De onde veio' : 'Para onde foi / quem levou';
+  $('lsPrev').innerHTML = p.vai.length ? `Vai lançar <b>${p.vai.length}</b> ${ent ? 'entrada' : 'saída'}${p.vai.length === 1 ? '' : 's'}${p.fica.length ? `. Ficam de fora (${p.fica.length}): ${p.fica.map(esc).join(' · ')}` : '.'}` : `Nenhum item pronto pra lançar${p.fica.length ? ': ' + p.fica.map(esc).join(' · ') : ''}.`;
+  $('lsLancar').disabled = !p.vai.length; $('lsLancar').textContent = `Lançar ${p.vai.length || ''} ${ent ? 'entrada' : 'saída'}${p.vai.length === 1 ? '' : 's'}`.replace('  ', ' '); $('lsLancar').dataset.c = '';
+}
+$('lsTipo').onchange = lsAcaoUI;
+$('lsLug').oninput = () => { $('lsLancar').dataset.c = ''; };
+$('lsLancar').onclick = async () => {
+  const b = $('lsLancar'), p = lsPlano(), lugar = $('lsLug').value.trim();
+  if (!p.vai.length) return;
+  if (p.tipo === 'Saída' && !lugar) { $('lsPrev').innerHTML = '<b>Diga para onde foi ou quem levou</b> (ex.: Paranaíta).'; $('lsLug').focus(); return; }
+  if (b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = `Confirmar: ${p.vai.length} ${p.tipo === 'Entrada' ? 'entrada(s) de' : 'saída(s) para'} ${lugar || 'Fornecedor'}?`; setTimeout(() => { if (b.dataset.c === '1') lsAcaoUI(); }, 6000); return; }
+  b.dataset.c = ''; ocupado(b, true); const ok = [], erro = [];
+  for (const x of p.vai) {
+    try { await api('POST', '/api/movs', { mid: x.m.id, tipo: p.tipo, q: x.q, lugar, obs: 'Lançado por lista' }); ok.push(`${p.tipo === 'Entrada' ? '+' : '−'}${fmt(x.q)} ${x.m.u} ${x.m.n}`); }
+    catch (e) { erro.push(`${x.m.n}: ${e.erro || 'erro'}`); }
+  }
+  ocupado(b, false); await carregar(false);
+  $('lsRes').hidden = true; LS = null; $('lsTxt').value = '';
+  $('lsMsg').className = erro.length ? 'msg err' : 'msg ok';
+  $('lsMsg').innerHTML = `<b>${ok.length} ${p.tipo === 'Entrada' ? 'entrada(s)' : 'saída(s)'} lançada(s)${lugar ? (p.tipo === 'Entrada' ? ' de ' : ' para ') + esc(lugar) : ''}.</b>${ok.length ? '<br>' + ok.map(esc).join('<br>') : ''}${p.fica.length ? '<br><br>Ficaram de fora: ' + p.fica.map(esc).join(' · ') : ''}${erro.length ? '<br><br>Com erro: ' + erro.map(esc).join(' · ') : ''}`;
+  if (typeof reagir === 'function') reagir(ok.length ? 'happy' : 'alert', ok.length ? `Pronto! Lancei ${ok.length} ${p.tipo === 'Entrada' ? 'entrada' : 'saída'}${ok.length === 1 ? '' : 's'}${lugar ? (p.tipo === 'Entrada' ? ' de ' : ' para ') + lugar : ''} de uma vez 📋✨` : 'Não consegui lançar nada dessa lista 😟', ok.length ? 'comemora' : 'susto');
+  if (typeof brainDepois === 'function') { const baixo = MAT.filter(m => status(m).k === 'rep' && p.vai.some(x => x.m.id === m.id)); if (baixo.length && p.tipo === 'Saída') setTimeout(() => reagir('alert', `Atenção: ${baixo.map(m => m.n).slice(0, 3).join(', ')} ficou abaixo do mínimo 🛒`, 'susto', 4500), 2500); }
+};
 })();

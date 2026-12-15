@@ -157,6 +157,18 @@
 <div class="grid" id="grid"></div>
 </section>
 <section class="s" id="movimentar" hidden><h2>Movimentar</h2><p class="sub">Escolha o tipo, digite o nome do equipamento, diga para onde vai e lance. Fica registrado com data, hora e o seu nome.</p>
+<div class="box lsep" id="lsBox"><div class="rh"><h3>📋 Lançar por lista — cola e a Komoi separa</h3></div>
+<p class="small">Cole a mensagem do jeito que veio (WhatsApp, bloco de notas). Ex.: <em>Paranaíta levou: 50 raiuras, 2 cx de suporte, 5 maços de drop</em>. Um item por linha ou separado por vírgula, com ou sem quantidade. Ex.: <em>chapinha 20 sacos</em>, <em>10 parafuso m12</em>, <em>onu v5 x3</em>.</p>
+<textarea class="inp" id="lsTxt" rows="5" maxlength="20000" placeholder="Cole aqui a lista (o que levaram, o que chegou ou o que está faltando)…"></textarea>
+<div class="row"><button class="btn or" id="lsOk" type="button">Separar lista</button><button class="btn gh" id="lsLimpa" type="button">Limpar</button></div>
+<p class="msg" id="lsMsg"></p>
+<div id="lsRes" hidden><div class="sum" id="lsSum"></div><div id="lsGrupos"></div>
+<div class="row"><button class="btn" id="lsCpOrg" type="button">Copiar lista organizada</button><button class="btn" id="lsCpCompra" type="button">Copiar pedido de compra</button><button class="btn gh" id="lsCpXls" type="button">Copiar para o Excel</button></div>
+<div class="lsacao" id="lsAcao"><h4>Lançar no estoque</h4><div class="grid2">
+<label class="fld">O que aconteceu<select id="lsTipo"><option value="Saída">Saída — levaram / retiraram</option><option value="Entrada">Entrada — chegou</option></select></label>
+<label class="fld"><span id="lsLugTxt">Para onde foi / quem levou</span><input class="inp" id="lsLug" maxlength="60" list="dlLugares" placeholder="Ex.: Paranaíta"></label></div>
+<p class="small" id="lsPrev"></p><div class="row"><button class="btn or" id="lsLancar" type="button">Lançar itens</button></div></div>
+</div></div>
 <div class="two"><div class="box">
 <div class="tipos" role="group" aria-label="Tipo de movimentação"><button type="button" class="tp on" data-tp="Entrada">+ Entrada</button><button type="button" class="tp" data-tp="Saída">− Saída</button><button type="button" class="tp" data-tp="Transferência">⇄ Transferência</button></div>
 <label class="fld">Equipamento / material<input class="inp" id="mvBusca" maxlength="80" placeholder="Digite o nome, ex.: ONU V5" autocomplete="off" aria-label="Equipamento"></label>
