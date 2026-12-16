@@ -1144,12 +1144,15 @@ function lsLinha(bruto) {
 }
 const LS_SAI = /([a-zà-ú][\wà-ú .'\/-]{1,40}?)\s+(?:levou|levaram|pegou|pegaram|retirou|retiraram|usou|usaram)\b\s*:?/i;
 const LS_PARA = /^\s*(?:saida|saída|enviado|enviar|mandar|mandado)?\s*(?:para|pra|p\/)\s+([a-zà-ú][\wà-ú .'-]{1,40}?)\s*:?\s*$/i;
-const LS_CHEGA = /\b(?:chegou|chegaram|recebemos|recebido|recebi|entrada)\b(?:\s+(?:do|da|de)\s+([a-zà-ú][\wà-ú .'-]{1,40}?))?\s*:?(?=\s|$|\d)/i;
+const LS_DEV = /([a-zà-ú][\wà-ú .'\/-]{1,40}?)\s+(?:devolveu|devolveram|trouxe|trouxeram|mandou de volta|retornou)\b\s*:?/i;
+const LS_CHEGA = /\b(?:chegou|chegaram|chegada|recebemos|recebido|recebidos|recebi|entrada|entrou|entraram|veio|vieram|devolução|devolucao|devolvido|devolvidos|compra|compramos)\b(?:\s+(?:do|da|de)\s+([a-zà-ú][\wà-ú .'-]{1,40}?))?\s*:?(?=\s|$|\d)/i;
 let LS_CAB = { tipo: '', lugar: '' };
 function lsCabecalho(txt) {
   const cab = { tipo: '', lugar: '' };
   const linhas = txt.replace(/\r/g, '').split('\n').map(l => {
-    let m = l.match(LS_SAI);
+    let m = l.match(LS_DEV);
+    if (m) { cab.tipo = 'Entrada'; cab.lugar = cab.lugar || m[1].trim().split(/\s+/).slice(-4).join(' '); return l.replace(m[0], ' '); }
+    m = l.match(LS_SAI);
     if (m) { cab.tipo = 'Saída'; cab.lugar = cab.lugar || m[1].trim().split(/\s+/).slice(-4).join(' '); return l.replace(m[0], ' '); }
     m = l.match(LS_PARA); if (m && !/\d/.test(l)) { cab.tipo = cab.tipo || 'Saída'; cab.lugar = cab.lugar || m[1].trim(); return ''; }
     m = l.match(LS_CHEGA); if (m) { cab.tipo = 'Entrada'; if (m[1]) cab.lugar = cab.lugar || m[1].trim(); return l.replace(m[0], ' '); }
@@ -1180,7 +1183,7 @@ function lsSeparar() {
   // junta pedidos repetidos do mesmo material
   const junta = []; res.forEach(r => { const j = r.g && junta.find(x => x.g === r.g); if (j) { j.q = (j.q || 0) + (r.q || 0) || null; j.orig += ' + ' + r.orig; } else junta.push(r); });
   LS = junta; lsDesenhar();
-  if (LS_CAB.tipo) $('lsTipo').value = LS_CAB.tipo; if (LS_CAB.lugar) $('lsLug').value = LS_CAB.lugar; lsAcaoUI();
+  if (LS_CAB.tipo) $('lsTipo').value = LS_CAB.tipo; if (LS_CAB.lugar) $('lsLug').value = LS_CAB.lugar; lsTipoUI(); lsAcaoUI();
   const a = junta.filter(r => r.tipo === 'ok').length, b = junta.filter(r => r.tipo === 'parecido').length, c = junta.filter(r => r.tipo === 'novo').length;
   $('lsMsg').className = 'msg ok'; $('lsMsg').textContent = `${linhas.length} ${linhas.length === 1 ? 'item lido' : 'itens lidos'}.`;
   if (typeof reagir === 'function') reagir(b || c ? 'thinking' : 'happy', `Separei! ${a} ${a === 1 ? 'encontrado' : 'encontrados'}${b ? `, ${b} pra você conferir` : ''}${c ? `, ${c} não ${c === 1 ? 'cadastrado' : 'cadastrados'}` : ''} 📋`, b || c ? 'pensa' : 'comemora');
@@ -1249,7 +1252,9 @@ function lsAcaoUI() {
   $('lsPrev').innerHTML = p.vai.length ? `Vai lançar <b>${p.vai.length}</b> ${ent ? 'entrada' : 'saída'}${p.vai.length === 1 ? '' : 's'}${p.fica.length ? `. Ficam de fora (${p.fica.length}): ${p.fica.map(esc).join(' · ')}` : '.'}` : `Nenhum item pronto pra lançar${p.fica.length ? ': ' + p.fica.map(esc).join(' · ') : ''}.`;
   $('lsLancar').disabled = !p.vai.length; $('lsLancar').textContent = `Lançar ${p.vai.length || ''} ${ent ? 'entrada' : 'saída'}${p.vai.length === 1 ? '' : 's'}`.replace('  ', ' '); $('lsLancar').dataset.c = '';
 }
-$('lsTipo').onchange = lsAcaoUI;
+function lsTipoUI() { const t = $('lsTipo').value; document.querySelectorAll('#lsTipos .tp').forEach(b => b.classList.toggle('on', b.dataset.lt === t)); $('lsTxt').placeholder = t === 'Entrada' ? 'Cole aqui a lista do que chegou ou foi devolvido…' : 'Cole aqui a lista do que levaram…'; $('lsLug').placeholder = t === 'Entrada' ? 'Ex.: Fornecedor, Paranaíta (devolução)' : 'Ex.: Paranaíta'; $('lsLugTxt').textContent = t === 'Entrada' ? 'De onde veio' : 'Para onde foi / quem levou'; }
+$('lsTipos').addEventListener('click', e => { const b = e.target.closest('.tp'); if (!b) return; $('lsTipo').value = b.dataset.lt; lsTipoUI(); if (LS) lsAcaoUI(); });
+$('lsTipo').onchange = () => { lsTipoUI(); lsAcaoUI(); };
 $('lsLug').oninput = () => { $('lsLancar').dataset.c = ''; };
 $('lsLancar').onclick = async () => {
   const b = $('lsLancar'), p = lsPlano(), lugar = $('lsLug').value.trim();

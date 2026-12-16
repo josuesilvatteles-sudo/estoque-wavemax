@@ -523,3 +523,5 @@ button,.btn,.card,.box,.pr,.nav button,.tile{transition:transform .22s cubic-bez
 .lsacao h4{margin:0 0 8px;color:var(--or)}
 .lsacao .small b{color:var(--ink)}
 #lsMsg{line-height:1.5}
+.lstipos{grid-template-columns:1fr 1fr;margin:10px 0 4px}
+.lstipos .tp.on[data-lt="Saída"]{color:var(--bad)}.lstipos .tp.on[data-lt="Entrada"]{color:var(--ok)}
