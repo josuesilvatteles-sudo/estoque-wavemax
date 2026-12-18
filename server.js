@@ -125,12 +125,28 @@ const USR_RE = /^[a-z0-9._-]{3,30}$/;
     console.log('Administrador inicial criado: ' + u + '. Pode remover ADMIN_SENHA das variáveis de ambiente.');
   }
 }
+// ---------------- dono do site ----------------
+// O dono é fixo: quem está em DONO_USUARIO, ou, se não tiver, o primeiro administrador criado.
+// Ninguém (nem ele mesmo) consegue rebaixar, desativar ou apagar o dono, e só o dono mexe em administradores.
+function donoId() {
+  const r = q('SELECT valor FROM config WHERE chave=?').get('dono');
+  if (r) { const id = Number(r.valor); if (q('SELECT 1 FROM usuarios WHERE id=?').get(id)) return id; }
+  const pedido = String(ENV.DONO_USUARIO || '').trim().toLowerCase();
+  const u = (pedido && q("SELECT id FROM usuarios WHERE usuario=? AND papel='admin'").get(pedido)) || q("SELECT id FROM usuarios WHERE papel='admin' ORDER BY id LIMIT 1").get();
+  if (!u) return 0;
+  if (r) q('UPDATE config SET valor=? WHERE chave=?').run(String(u.id), 'dono'); else q('INSERT INTO config VALUES(?,?)').run('dono', String(u.id));
+  return u.id;
+}
+donoId();
+{ const d = donoId(); if (d) q("UPDATE usuarios SET papel='admin', ativo=1 WHERE id=?").run(d); }
+const eDono = id => id === donoId();
+const pub = u => ({ id: u.id, usuario: u.usuario, nome: u.nome, papel: u.papel, dono: eDono(u.id) });
 // ---------------- validação ----------------
 // listas padrão; o administrador muda pelo site (Configuração do estoque) ou importando da planilha
 const DEF_LISTAS = {
-  areas: ['Barracão (externo)', 'Área principal', 'Sala 2 (ONUs)'],
+  areas: ['Barracão (externo)', 'Área principal', 'J1 · Sala 1', 'J1 · Área grande'],
   areaEst: 'Área principal',
-  semAlerta: ['Área principal', 'Sala 2 (ONUs)'],
+  semAlerta: ['Área principal', 'J1 · Sala 1', 'J1 · Área grande'],
   estantes: Array.from({ length: 8 }, (_, i) => 'Estante ' + (i + 1)),
   prateleiras: ['Prateleira 1', 'Prateleira 2', 'Prateleira 3', 'Prateleira 4', 'Prateleira 5', 'Prateleira 6', 'Chão'],
   categorias: ['Antena / rádio', 'Bateria e energia', 'Cabo de rede / patch cord', 'Cabo e fibra', 'Caixa de emenda / CTO', 'Câmera e vigilância', 'Conector / adaptador', 'Embalagem', 'Equipamento de rede', 'Equipamento para verificar', 'Escritório / limpeza', 'Ferramenta', 'Fonte / carregador', 'Informática (monitor, GPS)', 'Modem / roteador', 'ONU', 'Splitter', 'Suporte de ONU', 'Suporte e ferragem', 'Outros'],
@@ -147,6 +163,25 @@ function getListas() {
   LISTAS_CACHE = { ...DEF_LISTAS, ...L };
   return LISTAS_CACHE;
 }
+// ---------------- depósito J1 ----------------
+// Áreas cujo nome começa com "J1 · " são do depósito J1 (só controle, sem alertas). As outras são da H7.
+// Na primeira vez: cria os locais da J1 e tira a "Sala 2 (ONUs)" da H7 se ela estiver vazia.
+function migrarJ1() {
+  if (q('SELECT 1 FROM config WHERE chave=?').get('mig_j1')) return;
+  const r = q('SELECT valor FROM config WHERE chave=?').get('listas');
+  if (r) {
+    const L = JSON.parse(r.valor), areas = Array.isArray(L.areas) ? L.areas : [], sem = Array.isArray(L.semAlerta) ? L.semAlerta : [];
+    for (const a of ['J1 · Sala 1', 'J1 · Área grande']) { if (!areas.includes(a)) areas.push(a); if (!sem.includes(a)) sem.push(a); }
+    const S2 = 'Sala 2 (ONUs)';
+    const usada = q('SELECT dados FROM materiais').all().some(x => { try { return JSON.parse(x.dados).area === S2; } catch { return false; } });
+    if (areas.includes(S2) && !usada) { areas.splice(areas.indexOf(S2), 1); if (sem.includes(S2)) sem.splice(sem.indexOf(S2), 1); console.log('Sala 2 (ONUs) removida (estava vazia).'); }
+    else if (usada) console.log('Sala 2 (ONUs) mantida: ainda tem materiais nela. Mova-os e apague a área em Administração.');
+    L.areas = areas; L.semAlerta = sem;
+    q('UPDATE config SET valor=? WHERE chave=?').run(JSON.stringify(L), 'listas'); LISTAS_CACHE = null;
+  }
+  q('INSERT INTO config VALUES(?,?)').run('mig_j1', String(now()));
+}
+migrarJ1();
 const normT = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 // remove caracteres de controle e limita o tamanho
 const texto = (v, max) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '';
@@ -224,7 +259,7 @@ function headers(res, extra) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
   res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
@@ -298,7 +333,7 @@ ARQUIVOS.delete('/index.html');
 const rotas = [];
 const rota = (metodo, padrao, papel, fn) => rotas.push({ metodo, re: new RegExp('^' + padrao.replace(/:(\w+)/g, '(?<$1>[A-Za-z0-9_-]{1,40})') + '$'), papel, fn });
 
-rota('GET', '/api/sessao', null, (req, res, s) => s ? json(res, 200, { usuario: { id: s.id, usuario: s.usuario, nome: s.nome, papel: s.papel } }) : erro(res, 401, 'Entre com seu usuário.'));
+rota('GET', '/api/sessao', null, (req, res, s) => s ? json(res, 200, { usuario: pub(s) }) : erro(res, 401, 'Entre com seu usuário.'));
 
 rota('POST', '/api/entrar', null, async (req, res, _s, ip) => {
   if (!limite('login:' + ip, 10, 15 * 60000)) return erro(res, 429, 'Muitas tentativas. Espere 15 minutos.');
@@ -319,7 +354,7 @@ rota('POST', '/api/entrar', null, async (req, res, _s, ip) => {
   const token = crypto.randomBytes(32).toString('base64url');
   q('INSERT INTO sessoes VALUES(?,?,?,?,?)').run(sha(token), u.id, t0, t0, t0 + SESSION_HOURS * 3600000);
   auditar('login_ok', usuario, ip);
-  json(res, 200, { usuario: { id: u.id, usuario: u.usuario, nome: u.nome, papel: u.papel } }, { 'Set-Cookie': cookieSessao(token) });
+  json(res, 200, { usuario: pub(u) }, { 'Set-Cookie': cookieSessao(token) });
 });
 
 rota('POST', '/api/sair', null, (req, res, s) => {
@@ -540,8 +575,9 @@ rota('PUT', '/api/config', 'admin', async (req, res) => {
   json(res, 200, { ok: true });
 });
 
-rota('GET', '/api/usuarios', 'admin', (req, res) => {
-  json(res, 200, { usuarios: q('SELECT id,usuario,nome,papel,ativo,criado,ult_login,bloqueado_ate FROM usuarios ORDER BY papel=\'pendente\' DESC, nome').all() });
+rota('GET', '/api/usuarios', 'admin', (req, res, s) => {
+  const d = donoId();
+  json(res, 200, { usuarios: q('SELECT id,usuario,nome,papel,ativo,criado,ult_login,bloqueado_ate FROM usuarios ORDER BY papel=\'pendente\' DESC, nome').all().map(u => ({ ...u, dono: u.id === d })), eu_dono: s.id === d });
 });
 
 rota('POST', '/api/usuarios', 'admin', async (req, res, s, ip) => {
@@ -550,6 +586,7 @@ rota('POST', '/api/usuarios', 'admin', async (req, res, s, ip) => {
   if (nome.length < 2) return erro(res, 400, 'Digite o nome.');
   if (!USR_RE.test(usuario)) return erro(res, 400, 'Usuário: de 3 a 30 letras minúsculas, números, ponto ou traço.');
   if (!NIVEL[b.papel]) return erro(res, 400, 'Escolha o tipo de acesso.');
+  if (b.papel === 'admin' && !eDono(s.id)) return erro(res, 403, 'Só o dono pode criar administradores.');
   const e = senhaValida(b.senha, usuario); if (e) return erro(res, 400, e);
   if (q('SELECT 1 FROM usuarios WHERE usuario=?').get(usuario)) return erro(res, 409, 'Esse nome de usuário já existe.');
   const { salt, hash } = novaSenha(b.senha);
@@ -564,6 +601,8 @@ rota('PUT', '/api/usuarios/:id', 'admin', async (req, res, s, ip, p) => {
   const b = await lerCorpo(req, 2048);
   const papel = ['admin', 'operador', 'consulta'].includes(b.papel) ? b.papel : u.papel;
   const ativo = typeof b.ativo === 'boolean' ? (b.ativo ? 1 : 0) : u.ativo;
+  if (eDono(u.id) && (papel !== 'admin' || !ativo)) return erro(res, 403, 'O dono do site não pode perder o acesso.');
+  if (!eDono(s.id) && (u.papel === 'admin' || papel === 'admin') && (papel !== u.papel || ativo !== u.ativo)) return erro(res, 403, 'Só o dono pode mudar o acesso de administradores.');
   const admins = q("SELECT COUNT(*) AS n FROM usuarios WHERE papel='admin' AND ativo=1").get().n;
   if (u.papel === 'admin' && u.ativo && (papel !== 'admin' || !ativo) && admins <= 1) return erro(res, 400, 'Precisa existir pelo menos um administrador ativo.');
   q('UPDATE usuarios SET papel=?, ativo=?, falhas=0, bloqueado_ate=0 WHERE id=?').run(papel, ativo, id);
@@ -575,6 +614,7 @@ rota('PUT', '/api/usuarios/:id', 'admin', async (req, res, s, ip, p) => {
 rota('POST', '/api/usuarios/:id/senha', 'admin', async (req, res, s, ip, p) => {
   const id = Number(p.id); const u = Number.isInteger(id) ? q('SELECT * FROM usuarios WHERE id=?').get(id) : null;
   if (!u) return erro(res, 404, 'Usuário não encontrado.');
+  if (u.papel === 'admin' && u.id !== s.id && !eDono(s.id)) return erro(res, 403, 'Só o dono pode trocar a senha de outro administrador.');
   const b = await lerCorpo(req, 2048); const e = senhaValida(b.senha, u.usuario); if (e) return erro(res, 400, e);
   const { salt, hash } = novaSenha(b.senha);
   q('UPDATE usuarios SET hash=?, salt=?, falhas=0, bloqueado_ate=0 WHERE id=?').run(hash, salt, id);

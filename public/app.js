@@ -5,6 +5,7 @@ let AREA = 'Área principal', EMB = ['Caixas', 'Sacos', 'Maços', 'Pacotes'], SE
 let CATS = ['Outros'], EST = [], PRA = [], AREAS = ['Barracão (externo)', 'Área principal', 'Sala 2 (ONUs)'], UNIDADES = ['Unidades'], SITS = [], LOCS = [];
 let LISTAS = null, EDS = [];
 const PAPEL = { admin: 'Administrador', operador: 'Operador', consulta: 'Consulta', pendente: 'Aguardando' };
+const papelNome = u => u.dono ? 'Dono' : PAPEL[u.papel];
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const norm = t => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const num = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
@@ -13,7 +14,23 @@ const pad = n => String(n).padStart(2, '0');
 const dStr = ms => { const d = new Date(ms); return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear(); };
 const hStr = ms => { const d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 
-let ME = null, MAT = [], CFG = {}, MOVS = [], NOMES = {}, USERS = [];
+let ME = null, MAT = [], CFG = {}, MOVS = [], NOMES = {}, USERS = [], EU_DONO = false;
+// depósitos: áreas que começam com "J1 · " são da J1; o resto é da H7
+let DEP = 'H7', MATALL = [], MOVSALL = [];
+try { DEP = localStorage.getItem('wv-dep') === 'J1' ? 'J1' : 'H7'; } catch (e) { }
+const isJ1 = a => /^J1\s*·/.test(a || '');
+const daDep = a => (DEP === 'J1') === isJ1(a);
+const semDep = a => String(a || '').replace(/^J1\s*·\s*/, '');
+function aplicarDep() {
+  MAT = MATALL.filter(m => daDep(m.area));
+  const ids = new Set(MAT.map(m => m.id)), grp = new Set(MOVSALL.filter(m => m.g && ids.has(m.mid)).map(m => m.g));
+  MOVS = MOVSALL.filter(m => ids.has(m.mid) || (m.g && grp.has(m.g))); // transferência entre depósitos aparece nos dois
+  document.body.classList.toggle('dep-j1', DEP === 'J1');
+  document.querySelectorAll('#depSel [data-dep]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dep === DEP)));
+  const sub = document.querySelector('.sbrand small'); if (sub) sub.textContent = 'Controle de Estoque · ' + DEP;
+  document.querySelectorAll('.depNm').forEach(x => { x.textContent = DEP; }); document.title = 'Estoque Wavemax ' + DEP;
+  const et = document.getElementById('etqTit'); if (et) { et.textContent = DEP === 'J1' ? 'Etiquetas QR dos locais da J1' : 'Etiquetas QR das prateleiras'; document.getElementById('etqOnde').textContent = DEP === 'J1' ? 'naquele local' : 'naquela prateleira'; }
+}
 let F = 'all', CAT = '', SHELF = null, cur = null, poll = null;
 
 // ---------- API ----------
@@ -112,8 +129,9 @@ function sair(expirou) {
 }
 async function entrou(u) {
   ME = u; mostrar('app'); window.scrollTo(0, 0);
-  $('meNm').textContent = u.nome; $('meNm2').textContent = u.nome; $('meUsr').textContent = '@' + u.usuario + ' · ' + PAPEL[u.papel];
-  $('meAv').textContent = (u.nome[0] || '?').toUpperCase(); $('meRole').textContent = PAPEL[u.papel];
+  $('meNm').textContent = u.nome; $('meNm2').textContent = u.nome; $('meUsr').textContent = '@' + u.usuario + ' · ' + papelNome(u);
+  $('meAv').textContent = (u.nome[0] || '?').toUpperCase(); $('meRole').textContent = papelNome(u);
+  $('sNm').textContent = u.nome; $('sAv').textContent = (u.nome[0] || '?').toUpperCase(); $('sRole').textContent = papelNome(u) + ' · online';
   $('admin').hidden = $('navAdm').hidden = $('grpAdm').hidden = u.papel !== 'admin';
   $('movimentar').hidden = $('navMov').hidden = $('tileMov').hidden = !['admin', 'operador'].includes(u.papel);
   $('tileAdm').hidden = u.papel !== 'admin';
@@ -151,14 +169,14 @@ $('fSenha').addEventListener('submit', async e => {
 async function carregar(primeira) {
   try {
     const r = await api('GET', '/api/estado');
-    MAT = r.materiais || []; CFG = r.config || {}; MOVS = r.movs || []; NOMES = r.nomes || {}; EDS = r.edicoes || []; if (r.listas) listasUI(r.listas);
-    if (ME && ME.papel === 'admin') { try { USERS = (await api('GET', '/api/usuarios')).usuarios || []; } catch { } }
+    MATALL = r.materiais || []; CFG = r.config || {}; MOVSALL = r.movs || []; aplicarDep(); NOMES = r.nomes || {}; EDS = r.edicoes || []; if (r.listas) listasUI(r.listas);
+    if (ME && ME.papel === 'admin') { try { const r = await api('GET', '/api/usuarios'); USERS = r.usuarios || []; EU_DONO = !!r.eu_dono; } catch { } }
     tudo(primeira);
   } catch (x) { if (x.status !== 401) toast(x.erro, true); }
 }
 const minPadrao = () => num(CFG.minPadrao) ?? 20;
 const minimo = it => num(it.min) ?? minPadrao();
-const alertavel = it => !SEMALERTA.includes(it.area);
+const alertavel = it => !SEMALERTA.includes(it.area) && !isJ1(it.area);
 const local = it => it.area === AREA ? [AREA, it.est, it.pra].filter(Boolean).join(' › ') : [it.area || 'Sem local', it.esp].filter(Boolean).join(' › ');
 function status(it) {
   const a = num(it.atual);
@@ -214,6 +232,7 @@ function kpis() {
   const v = { total: MAT.length, rep: repList().length, sem: MAT.filter(i => status(i).k === 'sem').length, hoje: MOVS.filter(m => !m.ep && m.ts >= h0.getTime()).length };
   document.querySelectorAll('[data-k]').forEach(el => { if (el.tagName === 'B') contar(el, v[el.dataset.k]); });
   $('nRep').textContent = v.rep;
+  $('sinoN').textContent = v.rep; $('sinoN').hidden = !v.rep; $('sino').setAttribute('aria-label', v.rep ? 'Alertas: ' + v.rep + ' para repor' : 'Alertas de estoque');
   const pend = USERS.filter(u => u.papel === 'pendente').length; $('nPend').hidden = !pend; $('nPend').textContent = pend;
 }
 function mapa() {
@@ -278,7 +297,7 @@ const opts = (L, vazio) => (vazio ? '<option value="">—</option>' : '') + L.ma
 function listasUI(L) {
   if (L) { LISTAS = L; AREA = L.areaEst; EMB = L.embalagens || []; SEMALERTA = L.semAlerta || []; CATS = L.categorias; EST = L.estantes; PRA = L.prateleiras; AREAS = L.areas; UNIDADES = L.unidades; SITS = L.situacoes || []; LOCS = L.locais || []; }
   const pre = (sel, html) => document.querySelectorAll(sel).forEach(el => { if (el.closest('form') && el.closest('form').contains(document.activeElement)) return; const v = el.value; el.innerHTML = html; if ([...el.options].some(o => o.value === v)) el.value = v; });
-  pre('.selEst', opts(EST, true)); pre('.selPra', opts(PRA, true)); pre('.selCat', opts(CATS)); pre('.selU', opts(UNIDADES)); pre('.selArea', opts(AREAS));
+  pre('.selEst', opts(EST, true)); pre('.selPra', opts(PRA, true)); pre('.selCat', opts(CATS)); pre('.selU', opts(UNIDADES)); pre('.selArea', opts(AREAS.filter(daDep))); ['tArea', 'mvArea'].forEach(id => { const el = $(id); if (!el) return; const v = el.value; el.innerHTML = '<optgroup label="Depósito H7">' + AREAS.filter(a => !isJ1(a)).map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('') + '</optgroup><optgroup label="Depósito J1">' + AREAS.filter(isJ1).map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('') + '</optgroup>'; if (AREAS.includes(v)) el.value = v; });
   $('dlSit').innerHTML = opts(SITS); $('dlEsp').innerHTML = opts(LOCS);
   $('chipArea').textContent = AREA; $('mapaTxt').textContent = AREA + ': ' + EST.length + (EST.length === 1 ? ' estante' : ' estantes');
   $('alertaTxt').textContent = AREAS.filter(a => !SEMALERTA.includes(a)).join(', ') || 'nenhuma área';
@@ -335,13 +354,41 @@ $('edDel').onclick = async () => {
 // ---------- administração ----------
 function usuarios() {
   if (!ME || ME.papel !== 'admin') return;
-  $('users').innerHTML = USERS.map(u => {
-    const pend = u.papel === 'pendente', eu = u.id === ME.id;
-    return `<div class="urow ${pend ? 'pend' : ''}" data-u="${u.id}"><div><strong>${esc(u.nome)}</strong> <span class="small">@${esc(u.usuario)}</span><br><span class="small">${pend ? 'Pediu acesso em ' + dStr(u.criado) : (u.ativo ? 'Ativo' : 'Desativado') + ' · último acesso ' + (u.ult_login ? dStr(u.ult_login) + ' ' + hStr(u.ult_login) : 'nunca')}${u.bloqueado_ate > Date.now() ? ' · bloqueado por tentativas' : ''}</span></div>
-<div class="acts">${pend ? `<select data-ap aria-label="Acesso"><option value="operador">Operador</option><option value="consulta">Consulta</option><option value="admin">Administrador</option></select><button class="btn sm" data-a="aprovar">Aprovar</button><button class="btn gh sm" data-a="recusar">Recusar</button>`
-      : `<select data-papel aria-label="Acesso" ${eu ? 'disabled' : ''}>${['operador', 'consulta', 'admin'].map(p => `<option value="${p}" ${u.papel === p ? 'selected' : ''}>${PAPEL[p]}</option>`).join('')}</select><button class="btn gh sm" data-a="senha">Nova senha</button>${eu ? '' : `<button class="btn gh sm" data-a="ativo">${u.ativo ? 'Desativar' : 'Ativar'}</button>`}`}</div></div>`;
-  }).join('') || '<p class="small">Nenhum usuário.</p>';
+  document.querySelectorAll('#fUser .soDono').forEach(o => { o.hidden = !EU_DONO; o.disabled = !EU_DONO; });
+  const COLS = [
+    { k: 'dono', t: 'Dono', d: 'Quem criou o site. Faz tudo e ninguém pode tirar ou diminuir o acesso.' },
+    { k: 'admin', t: 'Administrador', d: 'Cadastra, corrige o estoque e aprova contas. Não mexe no dono.' },
+    { k: 'operador', t: 'Operador', d: 'Consulta e lança entradas e saídas.' },
+    { k: 'consulta', t: 'Consulta', d: 'Só vê o estoque e os relatórios.' },
+    { k: 'pendente', t: 'Aguardando aprovação', d: 'Criaram conta pelo site e esperam liberação.' }];
+  const col = u => u.dono ? 'dono' : u.papel;
+  const opts = (sel, ap) => ['operador', 'consulta', 'admin'].filter(p => p !== 'admin' || EU_DONO || sel === 'admin').map(p => `<option value="${p}" ${sel === p ? 'selected' : ''}>${PAPEL[p]}</option>`).join('');
+  const card = u => {
+    const eu = u.id === ME.id, pend = u.papel === 'pendente', ini = esc((u.nome[0] || '?').toUpperCase());
+    const ult = pend ? 'pediu em ' + dStr(u.criado) : (u.ult_login ? 'último acesso ' + dStr(u.ult_login) : 'nunca entrou');
+    let acts = '';
+    if (u.dono) acts = `<div class="ulock"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Acesso protegido</div>${eu ? '<button class="btn gh sm" data-a="senha">Trocar minha senha</button>' : ''}`;
+    else if (pend) acts = `<select data-ap aria-label="Acesso ao aprovar">${opts('operador')}</select><div class="ubtns"><button class="btn sm ok" data-a="aprovar">Aprovar</button><button class="btn gh sm no" data-a="recusar">Recusar</button></div>`;
+    else {
+      const trava = u.papel === 'admin' && !EU_DONO;
+      acts = `<select data-papel aria-label="Mudar acesso de ${esc(u.nome)}" ${eu || trava ? 'disabled' : ''}>${opts(u.papel)}</select><div class="ubtns">${trava && !eu ? '' : '<button class="btn gh sm" data-a="senha">Nova senha</button>'}${eu || trava ? '' : `<button class="btn gh sm" data-a="ativo">${u.ativo ? 'Desativar' : 'Ativar'}</button>`}</div>`;
+    }
+    return `<div class="ucard ${u.ativo ? '' : 'off'}" data-u="${u.id}"><div class="uhd"><span class="av">${ini}</span><div><strong>${esc(u.nome)}${eu ? ' <small>(você)</small>' : ''}</strong><span class="small">@${esc(u.usuario)} · ${ult}${u.ativo ? '' : ' · desativado'}${u.bloqueado_ate > Date.now() ? ' · bloqueado' : ''}</span></div></div>${acts}</div>`;
+  };
+  $('users').innerHTML = COLS.map(c => {
+    const us = USERS.filter(u => col(u) === c.k);
+    return `<div class="kcol k-${c.k}"><div class="khd"><h4>${c.t}</h4><span class="kn">${us.length}</span></div><p class="kd">${c.d}</p>${us.map(card).join('') || '<div class="kvazio">Ninguém aqui ainda</div>'}</div>`;
+  }).join('');
+  const np = USERS.filter(u => u.papel === 'pendente').length; $('admPend').textContent = np; $('admPend').hidden = !np;
 }
+// abas da administração
+document.querySelector('.atabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-t]'); if (!b) return;
+  document.querySelectorAll('.atabs [data-t]').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('.apane').forEach(p => p.hidden = p.dataset.p !== b.dataset.t);
+  if (b.dataset.t === 'etq' && typeof etqPrev === 'function') etqPrev();
+});
+$('novoUsrBtn').onclick = () => { const bx = $('novoUsrBox'); bx.hidden = !bx.hidden; if (!bx.hidden) bx.querySelector('input').focus(); };
 $('users').addEventListener('change', async e => { const s = e.target.closest('[data-papel]'); if (!s) return; const id = s.closest('[data-u]').dataset.u; try { await api('PUT', '/api/usuarios/' + id, { papel: s.value }); toast('Acesso alterado.'); await carregar(false); } catch (x) { toast(x.erro, true); await carregar(false); } });
 $('users').addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b) return; const row = b.closest('[data-u]'); const u = USERS.find(x => String(x.id) === row.dataset.u); if (!u) return;
@@ -380,15 +427,25 @@ function tudo(primeira) {
   busca(primeira); kpis(); mapa(); repor(); historico(); relatorios(); movUI(); inicioUI(); usuarios(); preencherCfg(); listasEditor(); if (typeof brainDepois === 'function') brainDepois();
   const cats = [...new Set(MAT.map(i => i.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt'));
   const cs = $('cat'), cv = cs.value; cs.innerHTML = '<option value="">Todas as categorias</option>' + cats.map(c => `<option>${esc(c)}</option>`).join(''); cs.value = cats.includes(cv) ? cv : ''; CAT = cs.value;
+  const gc = $('gCat'), gv = gc.value; gc.innerHTML = '<option value="">Todos</option>' + cats.map(c => `<option>${esc(c)}</option>`).join(''); gc.value = cats.includes(gv) ? gv : '';
+  lerListas(); if ($('prat').classList.contains('ativa')) pratUI(); if (!document.querySelector('.apane[data-p="etq"]').hidden) etqPrev();
   if ($('ficha').open && cur && !$('ficha').contains(document.activeElement)) ficha(cur, true);
 }
 // ---------- navegação: cada área é uma tela ----------
 function ir(h) {
+  const pm = String(h || '').match(/^#prat\/([^/]+)\/(.+)$/);
+  const lm = String(h || '').match(/^#local\/(.+)$/);
+  let novo = null;
+  if (pm) { try { novo = [decodeURIComponent(pm[1]), decodeURIComponent(pm[2])]; } catch { } }
+  else if (lm) { try { novo = ['@', decodeURIComponent(lm[1])]; } catch { } }
+  if (novo) { if (!PRAT || PRAT[0] !== novo[0] || PRAT[1] !== novo[1]) PDELTA = {}; PRAT = novo; h = '#prat'; const dq = (novo[0] === '@' && isJ1(novo[1])) ? 'J1' : 'H7'; if (dq !== DEP) trocarDep(dq, true); }
   let id = String(h || '').replace(/^#/, '') || 'inicio'; let sec = $(id);
   if (!sec || !sec.classList.contains('s') || sec.hidden) { id = 'inicio'; sec = $('inicio'); }
   document.querySelectorAll('main .s').forEach(x => x.classList.toggle('ativa', x === sec));
   let tit = 'Início'; document.querySelectorAll('#nav a').forEach(a => { const on = a.getAttribute('href') === '#' + id; a.classList.toggle('on', on); if (on) tit = a.querySelector('span').textContent; });
-  $('pgT').textContent = tit; document.title = tit + ' · Estoque Wavemax H7';
+  if (id === 'prat') tit = PRAT ? pratNome() : 'Prateleira'; if (id === 'prat' && !PRAT) { id = 'ler'; sec = $('ler'); document.querySelectorAll('main .s').forEach(x => x.classList.toggle('ativa', x === sec)); tit = 'Ler etiqueta'; }
+  if (id === 'prat') pratUI();
+  $('pgT').textContent = tit; document.title = tit + ' · Estoque Wavemax ' + DEP;
   $('dock').hidden = id === 'inicio' || !ME; if (typeof brainPagina === 'function') brainPagina(id);
   menuLado(false); window.scrollTo(0, 0);
   if (id === 'buscar') setTimeout(() => $('q').focus({ preventScroll: true }), 50);
@@ -458,7 +515,7 @@ function novasListas(rows, ex) {
   // resultado: listas do Excel (quando vieram) + tudo que algum material ainda usa
   const L = {}, mais = [], menos = [];
   const usados = { est: [], pra: [], area: [], u: [], cat: [] };
-  MAT.concat(rows).forEach(m => Object.keys(usados).forEach(k => { if (m[k]) usados[k].push(m[k]); }));
+  MATALL.concat(rows).forEach(m => Object.keys(usados).forEach(k => { if (m[k]) usados[k].push(m[k]); }));
   for (const [campo, k] of Object.entries(CAMPO_LST)) {
     const atual = LISTAS[k] || [];
     let base = ex[k] ? ex[k].slice() : atual.slice();
@@ -475,7 +532,7 @@ function novasListas(rows, ex) {
 function planejar(rows) {
   const plano = []; const usados = new Set();
   rows.forEach(o => {
-    const cand = MAT.filter(m => norm(m.n) === norm(o.n) && !usados.has(m.id));
+    const cand = MATALL.filter(m => norm(m.n) === norm(o.n) && !usados.has(m.id));
     const it = cand.find(m => m.area === o.area && (m.est || '') === (o.est || '') && (m.pra || '') === (o.pra || '')) || cand.find(m => m.area === o.area) || cand[0];
     if (o._aviso && !it) { plano.push({ tipo: 'erro', o, txt: `Na ${AREA} precisa de estante e prateleira.` }); return; }
     if (o._aviso && it) { o.est = it.est; o.pra = it.pra; }
@@ -489,7 +546,7 @@ function planejar(rows) {
     if (o.area !== it.area || (o.est || '') !== (it.est || '') || (o.pra || '') !== (it.pra || '')) mud.push('local');
     plano.push({ tipo: mud.length ? 'muda' : 'igual', o, it, mud });
   });
-  const so = MAT.filter(m => !usados.has(m.id));
+  const so = MATALL.filter(m => !usados.has(m.id));
   return { plano, so };
 }
 let LST_PLANO = null;
@@ -1273,4 +1330,236 @@ $('lsLancar').onclick = async () => {
   if (typeof reagir === 'function') reagir(ok.length ? 'happy' : 'alert', ok.length ? `Pronto! Lancei ${ok.length} ${p.tipo === 'Entrada' ? 'entrada' : 'saída'}${ok.length === 1 ? '' : 's'}${lugar ? (p.tipo === 'Entrada' ? ' de ' : ' para ') + lugar : ''} de uma vez 📋✨` : 'Não consegui lançar nada dessa lista 😟', ok.length ? 'comemora' : 'susto');
   if (typeof brainDepois === 'function') { const baixo = MAT.filter(m => status(m).k === 'rep' && p.vai.some(x => x.m.id === m.id)); if (baixo.length && p.tipo === 'Saída') setTimeout(() => reagir('alert', `Atenção: ${baixo.map(m => m.n).slice(0, 3).join(', ')} ficou abaixo do mínimo 🛒`, 'susto', 4500), 2500); }
 };
+// ---------- visual novo: busca do topo, busca no menu, alertas e tema ----------
+function buscaTopo() {
+  const v = $('gQ').value.trim(), c = $('gCat').value;
+  $('q').value = v; $('cat').value = c; CAT = c; SHELF = null; $('shelfTag').hidden = true;
+  setF('all'); busca(true); irPara('buscar'); $('gQ').blur();
+}
+$('gQ').addEventListener('keydown', e => { if (e.key === 'Enter') buscaTopo(); });
+$('gGo').onclick = buscaTopo;
+$('gCat').onchange = () => { if ($('gQ').value.trim() || $('buscar').classList.contains('ativa')) buscaTopo(); };
+$('navQ').addEventListener('input', () => {
+  const t = norm($('navQ').value.trim());
+  document.querySelectorAll('#nav a').forEach(a => { if (a.id === 'navMov' && $('movimentar').hidden) return; if (a.id === 'navAdm' && $('admin').hidden) return; a.classList.toggle('fora', !!t && !norm(a.textContent).includes(t)); });
+  document.querySelectorAll('#nav .ngrp').forEach(g => g.classList.toggle('fora', !!t));
+});
+$('navQ').addEventListener('keydown', e => { if (e.key === 'Enter') { const a = [...document.querySelectorAll('#nav a')].find(x => !x.hidden && !x.classList.contains('fora')); if (a) { location.hash = a.getAttribute('href'); $('navQ').value = ''; $('navQ').dispatchEvent(new Event('input')); } } });
+$('sino').onclick = () => irPara('repor');
+function tema(qual) {
+  const esc2 = qual !== 'claro', h = document.documentElement;
+  h.classList.toggle('tema-escuro', esc2); h.classList.toggle('tema-claro', !esc2);
+  $('temaBtn').setAttribute('aria-label', esc2 ? 'Mudar para tema claro' : 'Mudar para tema escuro');
+  try { localStorage.setItem('wv-tema', esc2 ? 'escuro' : 'claro'); } catch (e) {}
+}
+let temaSalvo = 'escuro'; try { temaSalvo = localStorage.getItem('wv-tema') || 'escuro'; } catch (e) {}
+tema(temaSalvo);
+$('temaBtn').onclick = () => tema(document.documentElement.classList.contains('tema-escuro') ? 'claro' : 'escuro');
+
+// ================= QR Code (gerador próprio, sem biblioteca de fora) =================
+const QR = (() => {
+  const ECC = [10, 16, 26, 18, 24, 16, 18, 22, 22, 26], BLK = [1, 1, 1, 2, 2, 4, 4, 4, 5, 5]; // nível M, versões 1 a 10
+  const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z & 255; };
+  const divisor = d => { const r = new Array(d).fill(0); r[d - 1] = 1; let root = 1; for (let i = 0; i < d; i++) { for (let j = 0; j < d; j++) { r[j] = mul(r[j], root); if (j + 1 < d) r[j] ^= r[j + 1]; } root = mul(root, 2); } return r; };
+  const resto = (data, div) => { const r = div.map(() => 0); for (const b of data) { const f = b ^ r.shift(); r.push(0); div.forEach((c, i) => { r[i] ^= mul(c, f); }); } return r; };
+  const raw = v => { let r = (16 * v + 128) * v + 64; if (v >= 2) { const n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; } return Math.floor(r / 8); };
+  const alin = (v, size) => { if (v === 1) return []; const n = Math.floor(v / 7) + 2, step = Math.ceil((v * 4 + 4) / (n * 2 - 2)) * 2, r = [6]; for (let p = size - 7; r.length < n; p -= step) r.splice(1, 0, p); return r; };
+  const bit = (x, i) => ((x >>> i) & 1) !== 0;
+  function gerar(texto) {
+    const bytes = [...new TextEncoder().encode(texto)];
+    let v = 1; for (; v <= 10; v++) { const cap = (raw(v) - ECC[v - 1] * BLK[v - 1]) * 8; if (4 + (v <= 9 ? 8 : 16) + bytes.length * 8 <= cap) break; }
+    if (v > 10) throw new Error('Texto grande demais para o QR.');
+    const cap = (raw(v) - ECC[v - 1] * BLK[v - 1]) * 8, bb = [];
+    const put = (val, n) => { for (let i = n - 1; i >= 0; i--) bb.push((val >>> i) & 1); };
+    put(4, 4); put(bytes.length, v <= 9 ? 8 : 16); bytes.forEach(b => put(b, 8));
+    put(0, Math.min(4, cap - bb.length)); put(0, (8 - bb.length % 8) % 8);
+    for (let p = 0xEC; bb.length < cap; p ^= 0xEC ^ 0x11) put(p, 8);
+    const data = []; for (let i = 0; i < bb.length; i += 8) data.push(parseInt(bb.slice(i, i + 8).join(''), 2));
+    const nb = BLK[v - 1], ec = ECC[v - 1], rw = raw(v), nShort = nb - rw % nb, sLen = Math.floor(rw / nb), div = divisor(ec), blocos = [];
+    for (let i = 0, k = 0; i < nb; i++) { const dat = data.slice(k, k + sLen - ec + (i < nShort ? 0 : 1)); k += dat.length; const e = resto(dat, div); if (i < nShort) dat.push(0); blocos.push(dat.concat(e)); }
+    const cw = []; for (let i = 0; i < blocos[0].length; i++) blocos.forEach((b, j) => { if (i !== sLen - ec || j >= nShort) cw.push(b[i]); });
+    const size = v * 4 + 17, M = [], F = [];
+    for (let y = 0; y < size; y++) { M.push(new Array(size).fill(false)); F.push(new Array(size).fill(false)); }
+    const sf = (x, y, d) => { M[y][x] = d; F[y][x] = true; };
+    for (let i = 0; i < size; i++) { sf(6, i, i % 2 === 0); sf(i, 6, i % 2 === 0); }
+    [[3, 3], [size - 4, 3], [3, size - 4]].forEach(([x, y]) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const d = Math.max(Math.abs(dx), Math.abs(dy)), xx = x + dx, yy = y + dy; if (xx >= 0 && xx < size && yy >= 0 && yy < size) sf(xx, yy, d !== 2 && d !== 4); } });
+    const al = alin(v, size), na = al.length;
+    for (let i = 0; i < na; i++) for (let j = 0; j < na; j++) { if ((i === 0 && j === 0) || (i === 0 && j === na - 1) || (i === na - 1 && j === 0)) continue; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) sf(al[i] + dx, al[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }
+    const formato = mask => { const d = (0 << 3) | mask; let r = d; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537); const b = ((d << 10) | r) ^ 0x5412;
+      for (let i = 0; i <= 5; i++) sf(8, i, bit(b, i)); sf(8, 7, bit(b, 6)); sf(8, 8, bit(b, 7)); sf(7, 8, bit(b, 8)); for (let i = 9; i < 15; i++) sf(14 - i, 8, bit(b, i));
+      for (let i = 0; i < 8; i++) sf(size - 1 - i, 8, bit(b, i)); for (let i = 8; i < 15; i++) sf(8, size - 15 + i, bit(b, i)); sf(8, size - 8, true); };
+    formato(0);
+    if (v >= 7) { let r = v; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1F25); const b = (v << 12) | r; for (let i = 0; i < 18; i++) { const a = size - 11 + i % 3, c = Math.floor(i / 3); sf(a, c, bit(b, i)); sf(c, a, bit(b, i)); } }
+    let i = 0;
+    for (let right = size - 1; right >= 1; right -= 2) { if (right === 6) right = 5; for (let vert = 0; vert < size; vert++) for (let j = 0; j < 2; j++) { const x = right - j, up = ((right + 1) & 2) === 0, y = up ? size - 1 - vert : vert; if (!F[y][x] && i < cw.length * 8) { M[y][x] = bit(cw[i >>> 3], 7 - (i & 7)); i++; } } }
+    const inv = (m, x, y) => [(x + y) % 2, y % 2, x % 3, (x + y) % 3, (Math.floor(x / 3) + Math.floor(y / 2)) % 2, x * y % 2 + x * y % 3, (x * y % 2 + x * y % 3) % 2, ((x + y) % 2 + x * y % 3) % 2][m] === 0;
+    const aplica = m => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!F[y][x] && inv(m, x, y)) M[y][x] = !M[y][x]; };
+    const pena = () => { let p = 0, esc = 0;
+      for (let a = 0; a < 2; a++) for (let y = 0; y < size; y++) { let run = 1; for (let x = 1; x < size; x++) { const c = a ? M[x][y] : M[y][x], pc = a ? M[x - 1][y] : M[y][x - 1]; if (c === pc) { run++; if (run === 5) p += 3; else if (run > 5) p++; } else run = 1; } }
+      for (let y = 0; y < size - 1; y++) for (let x = 0; x < size - 1; x++) { const c = M[y][x]; if (c === M[y][x + 1] && c === M[y + 1][x] && c === M[y + 1][x + 1]) p += 3; }
+      M.forEach(r => r.forEach(c => { if (c) esc++; })); const k = Math.ceil(Math.abs(esc * 20 - size * size * 10) / (size * size)) - 1; return p + Math.max(0, k) * 10; };
+    let melhor = 0, menor = Infinity;
+    for (let m = 0; m < 8; m++) { aplica(m); formato(m); const p = pena(); if (p < menor) { menor = p; melhor = m; } aplica(m); }
+    aplica(melhor); formato(melhor);
+    return M;
+  }
+  function svg(texto, rotulo) {
+    const M = gerar(texto), n = M.length, q = 4; let d = '';
+    M.forEach((r, y) => r.forEach((c, x) => { if (c) d += `M${x + q} ${y + q}h1v1h-1z`; }));
+    return `<svg class="qr" viewBox="0 0 ${n + q * 2} ${n + q * 2}" shape-rendering="crispEdges" role="img" aria-label="${esc(rotulo || 'QR Code')}"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  return { gerar, svg };
+})();
+
+// ================= Prateleiras: link da etiqueta, tela da prateleira e leitor =================
+let PRAT = null, PDELTA = {};
+const pratLink = (e, p) => location.origin + '/#prat/' + encodeURIComponent(e) + '/' + encodeURIComponent(p);
+const pratItens = () => !PRAT ? [] : MAT.filter(it => PRAT[0] === '@' ? it.area === PRAT[1] : (it.area === AREA && it.est === PRAT[0] && (it.pra || 'Chão') === PRAT[1])).sort((a, b) => a.n.localeCompare(b.n));
+const pratNome = () => PRAT[0] === '@' ? semDep(PRAT[1]) : PRAT[0] + ' · ' + PRAT[1];
+const localLink = a => location.origin + '/#local/' + encodeURIComponent(a);
+function abrirPrat(e, p) { location.hash = 'prat/' + encodeURIComponent(e) + '/' + encodeURIComponent(p); }
+function pratUI() {
+  if (!PRAT) return;
+  const its = pratItens(), pode = ME && ME.papel !== 'consulta';
+  $('pratArea').textContent = PRAT[0] === '@' ? 'Depósito ' + (isJ1(PRAT[1]) ? 'J1' : 'H7') : AREA; $('pratT').textContent = pratNome();
+  const ond = PRAT[0] === '@' ? 'neste local' : 'nesta prateleira'; $('pratSub').textContent = its.length ? its.length + (its.length === 1 ? ' material ' : ' materiais ') + ond + '.' : 'Nenhum material cadastrado ' + ond + '.';
+  $('pratL').innerHTML = its.map(it => { const d = PDELTA[it.id] || 0, st = status(it);
+    return `<div class="pit" data-id="${esc(it.id)}"><button class="pinfo" type="button" data-a="ficha"><b>${esc(it.n)}</b><small>${it.atual === null ? 'sem contagem' : fmt(it.atual) + ' ' + esc(it.u || '')} no sistema · <span class="tag ${st.c}">${esc(st.t)}</span></small></button>
+${pode ? `<div class="pctl"><button class="pm" type="button" data-a="-" aria-label="Tirar 1 de ${esc(it.n)}">−</button><span class="pd ${d > 0 ? 'mais' : d < 0 ? 'menos' : ''}" aria-live="polite">${d > 0 ? '+' + d : d}</span><button class="pp" type="button" data-a="+" aria-label="Pôr 1 de ${esc(it.n)}">+</button></div>` : ''}</div>`; }).join('') || '<div class="empty">Cadastre materiais nesta prateleira em Administração › Novo material.</div>';
+  const mud = Object.values(PDELTA).some(Boolean), saida = Object.values(PDELTA).some(x => x < 0);
+  $('pratBar').hidden = !mud; $('pratLugarF').hidden = !saida; $('pratNota').hidden = !pode;
+}
+$('pratL').addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return; const id = b.closest('[data-id]').dataset.id;
+  if (b.dataset.a === 'ficha') return ficha(id);
+  const it = MAT.find(m => m.id === id); if (!it) return;
+  let d = (PDELTA[id] || 0) + (b.dataset.a === '+' ? 1 : -1);
+  if (d < 0 && (it.atual === null || -d > it.atual)) { toast(it.atual === null ? 'Esse material está sem contagem.' : 'Não dá para tirar mais do que tem.', true); return; }
+  PDELTA[id] = d; pratUI();
+});
+$('pratDesf').onclick = () => { PDELTA = {}; $('pratErr').textContent = ''; pratUI(); };
+$('pratOk').onclick = async () => {
+  const b = $('pratOk'), lugar = $('pratLugar').value.trim(), lista = Object.entries(PDELTA).filter(([, d]) => d);
+  if (lista.some(([, d]) => d < 0) && !lugar) { $('pratErr').textContent = 'Diga para onde foi ou quem pegou.'; return; }
+  ocupado(b, true); $('pratErr').textContent = ''; const feitos = [];
+  try {
+    for (const [mid, d] of lista) { await api('POST', '/api/movs', { mid, tipo: d > 0 ? 'Entrada' : 'Saída', q: Math.abs(d), lugar: d > 0 ? pratNome() : lugar, obs: PRAT[0] === '@' ? 'Pela etiqueta do local' : 'Pela etiqueta da prateleira' }); feitos.push(mid); delete PDELTA[mid]; }
+    $('pratLugar').value = ''; toast(feitos.length === 1 ? 'Movimentação salva.' : feitos.length + ' movimentações salvas.');
+  } catch (x) { $('pratErr').textContent = x.erro || 'Não consegui salvar.'; }
+  ocupado(b, false); await carregar(false); pratUI();
+};
+// escolher prateleira na mão
+function lerListas() {
+  const j1 = DEP === 'J1'; $('lerEstT').textContent = $('etqEstT').textContent = j1 ? 'Local' : 'Estante'; $('lerPraF').hidden = $('etqPraF').hidden = j1;
+  if (j1) { const ls = AREAS.filter(isJ1), sel = $('lerEst'), v = sel.value; sel.innerHTML = ls.map(a => `<option value="${esc(a)}">${esc(semDep(a))}</option>`).join(''); if (ls.includes(v)) sel.value = v;
+    const se = $('etqEst'), ve = se.value; se.innerHTML = '<option value="">Todos os locais</option>' + ls.map(a => `<option value="${esc(a)}">${esc(semDep(a))}</option>`).join(''); if (ls.includes(ve)) se.value = ve; return; }
+  const ests = [...new Set(MAT.filter(m => m.area === AREA && m.est).map(m => m.est))].sort((a, b) => a.localeCompare(b, 'pt', { numeric: true }));
+  const sel = $('lerEst'), v = sel.value; sel.innerHTML = ests.map(x => `<option>${esc(x)}</option>`).join(''); if (ests.includes(v)) sel.value = v; lerPras();
+  const se = $('etqEst'), ve = se.value; se.innerHTML = '<option value="">Todas as estantes</option>' + ests.map(x => `<option>${esc(x)}</option>`).join(''); if (ests.includes(ve)) se.value = ve; etqPras();
+}
+const prasDe = e => [...new Set(MAT.filter(m => m.area === AREA && m.est === e).map(m => m.pra || 'Chão'))].sort((a, b) => a.localeCompare(b, 'pt', { numeric: true }));
+function lerPras() { $('lerPra').innerHTML = prasDe($('lerEst').value).map(x => `<option>${esc(x)}</option>`).join(''); }
+$('lerEst').onchange = lerPras;
+$('lerIr').onclick = () => { if (DEP === 'J1') { if ($('lerEst').value) location.hash = 'local/' + encodeURIComponent($('lerEst').value); return; } if ($('lerEst').value && $('lerPra').value) abrirPrat($('lerEst').value, $('lerPra').value); };
+// câmera (Chrome no Android tem leitor de QR embutido)
+let camStream = null, camLoop = null;
+function camParar() { if (camLoop) cancelAnimationFrame(camLoop); camLoop = null; if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; $('camV').srcObject = null; $('camOn').hidden = false; $('camOff').hidden = true; $('camBox').classList.remove('on'); }
+$('camOff').onclick = () => { camParar(); $('camMsg').textContent = 'Câmera fechada.'; };
+$('camOn').onclick = async () => {
+  if (!('BarcodeDetector' in window)) { $('camMsg').textContent = 'Este navegador não lê QR pelo site. Use a câmera normal do celular e toque no link, ou escolha a prateleira abaixo.'; return; }
+  try {
+    const det = new BarcodeDetector({ formats: ['qr_code'] });
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    const v = $('camV'); v.srcObject = camStream; await v.play(); $('camBox').classList.add('on'); $('camOn').hidden = true; $('camOff').hidden = false; $('camMsg').textContent = 'Procurando etiqueta...';
+    const passo = async () => {
+      if (!camStream) return;
+      try { const r = await det.detect(v); const txt = r[0] && r[0].rawValue; const m = txt && txt.match(/#(prat\/[^/]+\/.+|local\/.+)$/);
+        if (m) { camParar(); if (navigator.vibrate) navigator.vibrate(60); location.hash = m[1]; return; }
+        if (txt) $('camMsg').textContent = 'Esse QR não é uma etiqueta do estoque.'; } catch { }
+      camLoop = requestAnimationFrame(() => setTimeout(passo, 180));
+    };
+    passo();
+  } catch { camParar(); $('camMsg').textContent = 'Não consegui abrir a câmera. Libere a permissão da câmera para este site.'; }
+};
+window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#ler')) camParar(); });
+
+// ================= Etiquetas para imprimir =================
+function etqPras() { const e = $('etqEst').value; $('etqPra').innerHTML = '<option value="">Todas</option>' + (e ? prasDe(e).map(x => `<option>${esc(x)}</option>`).join('') : ''); $('etqPra').disabled = !e; }
+$('etqEst').onchange = () => { if (DEP !== 'J1') etqPras(); etqPrev(); }; $('etqPra').onchange = () => etqPrev();
+function etqLista() {
+  if (DEP === 'J1') { const v = $('etqEst').value; return AREAS.filter(isJ1).filter(a => !v || a === v).map(a => ['@', a]); }
+  const e = $('etqEst').value, p = $('etqPra').value, ests = e ? [e] : [...new Set(MAT.filter(m => m.area === AREA && m.est).map(m => m.est))].sort((a, b) => a.localeCompare(b, 'pt', { numeric: true }));
+  const out = []; ests.forEach(es => prasDe(es).forEach(pr => { if (!p || p === pr) out.push([es, pr]); })); return out;
+}
+const sigla = (e, p) => { const n = s => (String(s).match(/\d+/) || [String(s).slice(0, 3)])[0]; return 'E' + n(e) + ' · ' + (/ch[aã]o/i.test(p) ? 'Chão' : 'P' + n(p)); };
+const etqHtml = ([e, p]) => e === '@' ? `<div class="etq">${QR.svg(localLink(p), 'QR Code de ' + p)}<div class="etxt"><span class="eW"><i>W</i>DEPÓSITO ${isJ1(p) ? 'J1' : 'H7'}</span><b>${esc(semDep(p))}</b><span>${esc(p)}</span></div></div>` : `<div class="etq">${QR.svg(pratLink(e, p), 'QR Code de ' + e + ' ' + p)}<div class="etxt"><span class="eW"><i>W</i>${esc(AREA.toUpperCase())}</span><b>${esc(sigla(e, p))}</b><span>${esc(e)} · ${esc(p)}</span></div></div>`;
+function etqPrev() {
+  const L = etqLista(); $('etqInfo').textContent = L.length ? (DEP === 'J1' ? 'Depósito J1 · ' : '') + L.length + (L.length === 1 ? ' etiqueta' : ' etiquetas') + ' · ' + Math.ceil(L.length / 12) + (Math.ceil(L.length / 12) === 1 ? ' folha A4' : ' folhas A4') : 'Nenhuma prateleira com material cadastrado.';
+  $('etqPrev').innerHTML = L.slice(0, 4).map(etqHtml).join('') + (L.length > 4 ? `<div class="etqMais">+ ${L.length - 4} na impressão</div>` : '');
+}
+$('etqImp').onclick = () => {
+  const L = etqLista(); if (!L.length) return toast('Nenhuma prateleira com material cadastrado.', true);
+  let h = ''; for (let i = 0; i < L.length; i += 12) h += `<div class="folha"><div class="fcab"><b>Wavemax · Etiquetas de prateleira</b><span>Recorte na linha tracejada · folha ${i / 12 + 1} de ${Math.ceil(L.length / 12)}</span></div><div class="fgrade">${L.slice(i, i + 12).map(etqHtml).join('')}</div></div>`;
+  $('etqPrint').innerHTML = h; document.body.classList.add('imprimindo');
+  setTimeout(() => { window.print(); }, 150);
+};
+window.addEventListener('afterprint', () => { document.body.classList.remove('imprimindo'); $('etqPrint').innerHTML = ''; });
+
+// ================= Pergunte à Komoi =================
+const K_STOP = new Set('o a os as um uma de da do das dos e em no na nos nas pra para por que qual quais quanto quantos quantas quanta tem temos tenho ter ha onde fica ficam esta estao esse essa isso me mostra mostre diz diga sabe voce komoi ai la aqui ainda mais ja so com sobre de o estoque material materiais item itens existe existem quero saber'.split(' '));
+function kAdd(quem, html) { const d = document.createElement('div'); d.className = 'km ' + quem; d.innerHTML = html; $('kmsgs').appendChild(d); $('kmsgs').scrollTop = $('kmsgs').scrollHeight; }
+const kItem = it => `<button class="kit" type="button" data-id="${esc(it.id)}"><span><b>${esc(it.n)}</b><small>${esc(local(it))}</small></span><em>${it.atual === null ? 'sem contagem' : fmt(it.atual) + ' ' + esc(it.u || '')}</em></button>`;
+function kAchar(q) {
+  const ws = norm(q).replace(/[?!.,;:]/g, ' ').split(/\s+/).filter(w => w && !K_STOP.has(w));
+  if (!ws.length) return [];
+  const sc = MAT.map(it => { const n = norm(it.n), hay = norm([it.n, it.cat, it.sit, it.obs, it.esp].join(' ')); let s = 0; ws.forEach(w => { if (n.includes(w)) s += 3; else if (hay.includes(w)) s += 1; else if (w.length > 3 && hay.includes(w.slice(0, -1))) s += 1; }); return { it, s }; }).filter(x => x.s > 0);
+  const top = Math.max(0, ...sc.map(x => x.s)); return sc.filter(x => x.s >= Math.max(1, top - 1) && x.s >= Math.ceil(ws.length * 1.5)).sort((a, b) => b.s - a.s || a.it.n.localeCompare(b.it.n)).map(x => x.it);
+}
+function kResponder(q) {
+  const t = norm(q), nome = nomeCurto();
+  if (/^(oi|ola|bom dia|boa tarde|boa noite|e ai)\b/.test(t)) return `Oi, ${esc(nome)}! Pergunta onde fica um material, quanto tem, o que precisa repor ou o que saiu hoje.`;
+  if (/ajuda|o que (voce|vc) (sabe|faz)|como (te )?uso/.test(t)) return 'Eu respondo coisas como: <b>onde fica a onu v5</b>, <b>quanto tem de alça de drop</b>, <b>o que preciso repor</b>, <b>o que saiu hoje</b>, <b>o que entrou hoje</b>, <b>o que tem na estante 8</b> e <b>o que está sem contagem</b>.';
+  if (/repor|acaband|falta|faltando|abaixo|minimo|comprar|zerad/.test(t)) { const r = repList().sort((a, b) => (a.atual - minimo(a)) - (b.atual - minimo(b)));
+    return r.length ? `Tem <b class="kred">${r.length} ${r.length === 1 ? 'material' : 'materiais'}</b> abaixo do mínimo. O mais urgente é <b>${esc(r[0].n)}</b>.${r.slice(0, 5).map(kItem).join('')}<a href="#repor" class="klink">Ver lista de Repor →</a>` : 'Nada para repor agora. Tudo acima do mínimo! 🎉'; }
+  if (/sem contag|nao contad|contar/.test(t)) { const s = MAT.filter(m => m.atual === null); return s.length ? `${s.length} ${s.length === 1 ? 'material está' : 'materiais estão'} sem contagem.${s.slice(0, 6).map(kItem).join('')}` : 'Todos os materiais têm contagem.'; }
+  if (/(saiu|saida|saidas|entrou|entrada|entradas|movimenta|lancad|mexeu)/.test(t)) {
+    const d = new Date(); d.setHours(0, 0, 0, 0); let ini = d.getTime(), qd = 'hoje';
+    if (/ontem/.test(t)) { ini -= 86400000; qd = 'ontem'; } else if (/semana/.test(t)) { ini -= 6 * 86400000; qd = 'nos últimos 7 dias'; } else if (/mes/.test(t)) { const m = new Date(); m.setDate(1); m.setHours(0, 0, 0, 0); ini = m.getTime(); qd = 'neste mês'; }
+    const fim = qd === 'ontem' ? ini + 86400000 : Infinity, tipo = /(saiu|saida)/.test(t) ? 'Saída' : /(entrou|entrada)/.test(t) ? 'Entrada' : null;
+    const L = MOVS.filter(m => m.ts >= ini && m.ts < fim && !(m.g && m.tipo === 'Entrada') && (!tipo || m.tipo === tipo));
+    if (!L.length) return `Nenhuma ${tipo ? tipo.toLowerCase() : 'movimentação'} ${qd}.`;
+    return `${qd[0].toUpperCase() + qd.slice(1)}: <b>${L.length}</b> ${tipo ? (tipo === 'Saída' ? 'saída' : 'entrada') + (L.length > 1 ? 's' : '') : 'movimentaç' + (L.length > 1 ? 'ões' : 'ão')}.<ul class="kmov">${L.slice(0, 8).map(m => `<li><b class="${m.tipo === 'Saída' ? 'kred' : 'kgrn'}">${m.tipo === 'Saída' ? '−' : '+'}${fmt(m.q)}</b> ${esc(m.n)} <small>· ${esc(quem(m.uid))} · ${hStr(m.ts)}</small></li>`).join('')}</ul><a href="#historico" class="klink">Ver histórico →</a>`;
+  }
+  const est = t.match(/estante\s*(\d+)/), pra = t.match(/prateleira\s*(\d+)/);
+  if (est) { const re = new RegExp('(^|\\D)' + est[1] + '(\\D|$)'); const e = [...new Set(MAT.filter(m => m.area === AREA && m.est).map(m => m.est))].find(x => re.test(x));
+    if (!e) return `Não achei a estante ${est[1]} no cadastro.`;
+    let its = MAT.filter(m => m.area === AREA && m.est === e); let p = null;
+    if (pra) { const rp = new RegExp('(^|\\D)' + pra[1] + '(\\D|$)'); p = prasDe(e).find(x => rp.test(x)); if (p) its = its.filter(m => (m.pra || 'Chão') === p); }
+    if (!its.length) return `${esc(e)}${p ? ' · ' + esc(p) : ''} está vazia no cadastro.`;
+    return `Na <b>${esc(e)}${p ? ' · ' + esc(p) : ''}</b> tem ${its.length} ${its.length === 1 ? 'material' : 'materiais'}:${its.slice(0, 8).map(kItem).join('')}${p ? `<a href="#prat/${encodeURIComponent(e)}/${encodeURIComponent(p)}" class="klink">Abrir a prateleira →</a>` : ''}`; }
+  const ach = kAchar(q);
+  if (ach.length) { const tot = ach.every(m => m.atual !== null && m.u === ach[0].u) && ach.length > 1 ? ` Somando tudo: <b>${fmt(ach.reduce((s, m) => s + m.atual, 0))} ${esc(ach[0].u || '')}</b>.` : '';
+    return `${ach.length === 1 ? 'Achei:' : 'Achei ' + ach.length + ':'}${ach.slice(0, 6).map(kItem).join('')}${ach.length > 6 ? `<small>E mais ${ach.length - 6}. Busque em Produtos para ver todos.</small>` : ''}${tot}`; }
+  return `Hmm, não achei nada sobre isso no estoque, ${esc(nome)}. Tenta com o nome do material (ex.: <b>onu v5</b>) ou pergunte <b>o que preciso repor</b>.`;
+}
+function kPerguntar(q) { q = String(q || '').trim().slice(0, 120); if (!q) return; kAdd('eu', esc(q)); $('kq').value = ''; const r = kResponder(q); setTimeout(() => kAdd('ela', r), 250); }
+function kAbrir(sim) { $('kchat').hidden = !sim; $('komoiBtn').setAttribute('aria-expanded', String(sim)); if (sim) { if (!$('kmsgs').children.length) kAdd('ela', `Oi, ${esc(nomeCurto())}! Pode perguntar onde fica um material, quanto tem, o que precisa repor ou o que saiu hoje.`); setTimeout(() => $('kq').focus(), 50); } }
+$('komoiBtn').onclick = () => kAbrir($('kchat').hidden);
+$('kchatX').onclick = () => { kAbrir(false); $('komoiBtn').focus(); };
+$('kchat').addEventListener('keydown', e => { if (e.key === 'Escape') { kAbrir(false); $('komoiBtn').focus(); } });
+$('kform').addEventListener('submit', e => { e.preventDefault(); kPerguntar($('kq').value); });
+$('ksug').addEventListener('click', e => { const b = e.target.closest('button'); if (b) kPerguntar(b.textContent); });
+$('kmsgs').addEventListener('click', e => { const b = e.target.closest('.kit'); if (b) ficha(b.dataset.id); const a = e.target.closest('a.klink'); if (a && innerWidth < 700) kAbrir(false); });
+
+
+// ================= trocar de depósito (H7 / J1) =================
+function trocarDep(d, semIr) {
+  DEP = d === 'J1' ? 'J1' : 'H7'; try { localStorage.setItem('wv-dep', DEP); } catch (e) { }
+  SHELF = null; $('shelfTag').hidden = true; F = 'all';
+  aplicarDep(); if (LISTAS) listasUI(LISTAS); tudo(false);
+  $('kmsgs').innerHTML = '';
+  if (!semIr && DEP === 'J1' && /^#(mapa|prat\/)/.test(location.hash)) location.hash = 'inicio';
+  toast('Você está no depósito ' + DEP + '.');
+}
+$('depSel').addEventListener('click', e => { const b = e.target.closest('[data-dep]'); if (b && b.dataset.dep !== DEP) trocarDep(b.dataset.dep); });
 })();
